@@ -624,3 +624,43 @@ the provided ones in every column except the 8 new ones. Runs `cams`,
 tables), all with `--no-gbm --no-ablation`. The hidden-monitor runs (`cams_holdout`
 against `base_20261128_holdout`, `--holdout-sites 0.2 --no-gbm`) are made only if
 the primary test passes on both folds. Same acceptance rule as at the top.
+
+Checks. All 15 month files present (2021-06 to 2023-10). The four rebuilt tables equal
+the provided ones in every existing column and row; the 8 CAMS columns have no missing
+values (the day-3 rule of 6 of 8 steps is always met). Baselines `base_20261128` and
+`inner_base_20261128` reproduce `base_20261127` and `inner_base_20261127` exactly
+(every SmokeCast column, all 32,725 rows). CAMS runs on committed code 5a2a739.
+Raw CAMS daily mean alone on the dev rows: RMSE 11.1 / 12.9 / 13.5 / 13.7 at leads 0-3
+(noaa_best 10.1 / 11.0 / 12.3 / 15.5; correlation with the observed mean 0.56, 0.35,
+0.26, 0.22).
+
+Result V1, all 8 CAMS inputs (RMSE current -> new, 95% day-bootstrap interval of new - current):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 0 | 4.362 -> 4.452 | (-0.03, +0.22) | 4.040 -> 3.934 | (-0.20, -0.02) |
+| 1 | 7.776 -> 8.061 | (-0.12, +0.75) | 6.463 -> 6.389 | (-0.23, +0.09) |
+| 2 | 9.721 -> 9.950 | (-0.33, +0.67) | 8.034 -> 7.684 | (-0.54, -0.15) |
+| 3 | 11.584 -> 11.191 | (-0.81, +0.02) | 10.439 -> 9.791 | (-1.01, -0.32) |
+
+Smoke-day RMSE: dev worse at leads 0-2 (lead 2 13.83 -> 14.21), better at lead 3
+(16.71 -> 16.09); inner better at every lead (lead 2 11.62 -> 11.03, lead 3 16.16 ->
+15.12). USG CSI: dev 0.656 / 0.535 / 0.435 / 0.287 -> 0.678 / 0.523 / 0.424 / 0.313;
+inner 0.673 / 0.459 / 0.230 / 0.120 -> 0.674 / 0.450 / 0.244 / 0.116. 90% coverage
+0.89-0.91 in all four runs.
+
+The two folds disagree. Scored on 2022, CAMS helps at days 0, 2 and 3 with intervals
+below 0, the first B-15 try to do that; scored on the 2023 dev weeks it is worse at
+days 0-2 and better only at day 3. The primary test (dev lead 1 or 2 better) fails.
+Hidden-monitor run not made (primary failed, as fixed above).
+ACCEPTANCE: FAIL cams, inner_cams: dev leads 1-2 not better (worse, intervals straddle 0); only the inner fold improves.
+
+### V2, written after seeing V1 and before running it
+
+Chosen after V1, so it is a second look and is labelled that way. V1 helped most at
+day 3 on both folds and hurt days 0-1 on dev, and the raw CAMS skill is lowest relative
+to NOAA at days 0-1. V2 keeps only `cams_mean_L2` and `cams_mean_L3` (drops the 6
+others with `--drop cams_max_,cams_mean_L0,cams_mean_L1`): fewer inputs, and none for
+days NOAA already covers well. Expected: day 3 gain kept, days 0-1 back to the current
+model, possibly a day 2 gain. Same tables, same baselines, same rule; tags `cams2`,
+`inner_cams2`. This is the last CAMS variant run today whatever it shows.

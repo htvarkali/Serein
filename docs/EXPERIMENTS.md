@@ -601,3 +601,26 @@ Both ways of using the fire monitors (summary inputs and graph nodes) fail, so B
 answered for the free sensors available: extra temporary monitors do not improve this
 model. Code kept on branch `gn-fire-monitors`, not merged.
 ACCEPTANCE: FAIL gn, inner_gn: no lead better; inner lead 3 worse.
+
+## 2026-11-28 B-15: the CAMS run (pre-registered 2026-11-25, above)
+
+Task B-15. The CAMS test pre-registered on 2026-11-25 was never run: only 8 of the
+15 month files had been downloaded and the feature code stayed on an unmerged
+branch. This session applies that code unchanged (`build-table --cams`, inputs
+`cams_mean_L0-3`, `cams_max_L0-3`, log-scaled like the other model inputs),
+downloads the missing months (2022-09, 2022-10, 2023-06 to 2023-10) and runs it.
+
+Hypothesis (unchanged): CAMS is a forecast model built separately from NOAA's, and
+it runs to 4 days, so it adds information about days 2-3, where HRRR has ended and
+AQM is the only model. Five B-15 tries that changed only how the model is trained
+failed; this one adds new information. Expected: lower RMSE at lead 2 (perhaps 3,
+and lead 1), mostly on smoke days; little change at lead 0.
+
+Fixed before any run: tables `train_cams`, `calibrate_cams` (dev) and
+`train_y2021_cams`, `calibrate_y2022_cams` (inner fold), built with `--cams` and
+otherwise the same arguments as the provided tables; the rebuilt tables must equal
+the provided ones in every column except the 8 new ones. Runs `cams`,
+`inner_cams` against `base_20261128`, `inner_base_20261128` (today's code, provided
+tables), all with `--no-gbm --no-ablation`. The hidden-monitor runs (`cams_holdout`
+against `base_20261128_holdout`, `--holdout-sites 0.2 --no-gbm`) are made only if
+the primary test passes on both folds. Same acceptance rule as at the top.

@@ -601,3 +601,97 @@ Both ways of using the fire monitors (summary inputs and graph nodes) fail, so B
 answered for the free sensors available: extra temporary monitors do not improve this
 model. Code kept on branch `gn-fire-monitors`, not merged.
 ACCEPTANCE: FAIL gn, inner_gn: no lead better; inner lead 3 worse.
+
+## 2026-11-28 B-15: the CAMS run (pre-registered 2026-11-25, above)
+
+Task B-15. The CAMS test pre-registered on 2026-11-25 was never run: only 8 of the
+15 month files had been downloaded and the feature code stayed on an unmerged
+branch. This session applies that code unchanged (`build-table --cams`, inputs
+`cams_mean_L0-3`, `cams_max_L0-3`, log-scaled like the other model inputs),
+downloads the missing months (2022-09, 2022-10, 2023-06 to 2023-10) and runs it.
+
+Hypothesis (unchanged): CAMS is a forecast model built separately from NOAA's, and
+it runs to 4 days, so it adds information about days 2-3, where HRRR has ended and
+AQM is the only model. Five B-15 tries that changed only how the model is trained
+failed; this one adds new information. Expected: lower RMSE at lead 2 (perhaps 3,
+and lead 1), mostly on smoke days; little change at lead 0.
+
+Fixed before any run: tables `train_cams`, `calibrate_cams` (dev) and
+`train_y2021_cams`, `calibrate_y2022_cams` (inner fold), built with `--cams` and
+otherwise the same arguments as the provided tables; the rebuilt tables must equal
+the provided ones in every column except the 8 new ones. Runs `cams`,
+`inner_cams` against `base_20261128`, `inner_base_20261128` (today's code, provided
+tables), all with `--no-gbm --no-ablation`. The hidden-monitor runs (`cams_holdout`
+against `base_20261128_holdout`, `--holdout-sites 0.2 --no-gbm`) are made only if
+the primary test passes on both folds. Same acceptance rule as at the top.
+
+Checks. All 15 month files present (2021-06 to 2023-10). The four rebuilt tables equal
+the provided ones in every existing column and row; the 8 CAMS columns have no missing
+values (the day-3 rule of 6 of 8 steps is always met). Baselines `base_20261128` and
+`inner_base_20261128` reproduce `base_20261127` and `inner_base_20261127` exactly
+(every SmokeCast column, all 32,725 rows). CAMS runs on committed code 5a2a739.
+Raw CAMS daily mean alone on the dev rows: RMSE 11.1 / 12.9 / 13.5 / 13.7 at leads 0-3
+(noaa_best 10.1 / 11.0 / 12.3 / 15.5; correlation with the observed mean 0.56, 0.35,
+0.26, 0.22).
+
+Result V1, all 8 CAMS inputs (RMSE current -> new, 95% day-bootstrap interval of new - current):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 0 | 4.362 -> 4.452 | (-0.03, +0.22) | 4.040 -> 3.934 | (-0.20, -0.02) |
+| 1 | 7.776 -> 8.061 | (-0.12, +0.75) | 6.463 -> 6.389 | (-0.23, +0.09) |
+| 2 | 9.721 -> 9.950 | (-0.33, +0.67) | 8.034 -> 7.684 | (-0.54, -0.15) |
+| 3 | 11.584 -> 11.191 | (-0.81, +0.02) | 10.439 -> 9.791 | (-1.01, -0.32) |
+
+Smoke-day RMSE: dev worse at leads 0-2 (lead 2 13.83 -> 14.21), better at lead 3
+(16.71 -> 16.09); inner better at every lead (lead 2 11.62 -> 11.03, lead 3 16.16 ->
+15.12). USG CSI: dev 0.656 / 0.535 / 0.435 / 0.287 -> 0.678 / 0.523 / 0.424 / 0.313;
+inner 0.673 / 0.459 / 0.230 / 0.120 -> 0.674 / 0.450 / 0.244 / 0.116. 90% coverage
+0.89-0.91 in all four runs.
+
+The two folds disagree. Scored on 2022, CAMS helps at days 0, 2 and 3 with intervals
+below 0, the first B-15 try to do that; scored on the 2023 dev weeks it is worse at
+days 0-2 and better only at day 3. The primary test (dev lead 1 or 2 better) fails.
+Hidden-monitor run not made (primary failed, as fixed above).
+ACCEPTANCE: FAIL cams, inner_cams: dev leads 1-2 not better (worse, intervals straddle 0); only the inner fold improves.
+
+### V2, written after seeing V1 and before running it
+
+Chosen after V1, so it is a second look and is labelled that way. V1 helped most at
+day 3 on both folds and hurt days 0-1 on dev, and the raw CAMS skill is lowest relative
+to NOAA at days 0-1. V2 keeps only `cams_mean_L2` and `cams_mean_L3` (drops the 6
+others with `--drop cams_max_,cams_mean_L0,cams_mean_L1`): fewer inputs, and none for
+days NOAA already covers well. Expected: day 3 gain kept, days 0-1 back to the current
+model, possibly a day 2 gain. Same tables, same baselines, same rule; tags `cams2`,
+`inner_cams2`. This is the last CAMS variant run today whatever it shows.
+
+Result V2, only `cams_mean_L2` and `cams_mean_L3` (code 824cc0c, same tables, 67 inputs):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 0 | 4.362 -> 4.828 | (+0.03, +0.84) | 4.040 -> 4.160 | (-0.05, +0.26) |
+| 1 | 7.776 -> 8.200 | (-0.15, +1.06) | 6.463 -> 6.474 | (-0.12, +0.16) |
+| 2 | 9.721 -> 9.862 | (-0.32, +0.47) | 8.034 -> 7.793 | (-0.46, -0.00) |
+| 3 | 11.584 -> 11.092 | (-0.88, -0.12) | 10.439 -> 9.795 | (-1.01, -0.32) |
+
+Smoke-day RMSE: dev 6.33 / 11.04 / 13.83 / 16.71 -> 7.07 / 11.73 / 14.06 / 15.94;
+inner 6.14 / 9.82 / 11.62 / 16.16 -> 6.33 / 9.82 / 11.21 / 15.18. USG CSI dev
+0.668 / 0.522 / 0.437 / 0.306, inner 0.661 / 0.444 / 0.240 / 0.114. Coverage 0.89-0.90.
+Removing the day 0-1 inputs did not protect days 0-1: in the shared network the day
+2-3 inputs still moved them, and on dev lead 0 is now worse with its interval above 0.
+ACCEPTANCE: FAIL cams2, inner_cams2: dev lead 0 worse (interval above 0); dev leads 1-2 not better.
+
+What this shows. CAMS is the first input that improves day 3 on both folds (dev 11.58
+-> 11.19 and 11.09; inner 10.44 -> 9.79 in both variants; three of the four intervals
+below 0), and on the 2022 fold it also helps day 2. But day 3 is outside the primary
+criterion (section 6, metric 5), and on the 2023 dev weeks CAMS makes days 0-2
+slightly worse. CAMS raw skill at day 3 beats NOAA's chain (13.7 vs. 15.5), which fits:
+at day 3 NOAA's chain is mostly persistence. Not merged. Code (`build-table --cams`,
+the point extraction and its tests) kept on branch `conrad/b15-cams` (5a2a739).
+
+Not tried, for the team to weigh: CAMS used only by a separate day-3 network (the
+`--late-net` code on `conrad/b15-late-net`), so days 0-2 stay exactly as now. That would
+be a day-3-only gain, which the primary criterion does not count; whether a secondary
+day-3 improvement is worth a model change before the freeze is a team decision.
+Caveat in any case: CAMS was upgraded during 2021-2023 and again later (versions not
+checked here), so a test-season version change is possible, as with AQM.

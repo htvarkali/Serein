@@ -664,3 +664,34 @@ others with `--drop cams_max_,cams_mean_L0,cams_mean_L1`): fewer inputs, and non
 days NOAA already covers well. Expected: day 3 gain kept, days 0-1 back to the current
 model, possibly a day 2 gain. Same tables, same baselines, same rule; tags `cams2`,
 `inner_cams2`. This is the last CAMS variant run today whatever it shows.
+
+Result V2, only `cams_mean_L2` and `cams_mean_L3` (code 824cc0c, same tables, 67 inputs):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 0 | 4.362 -> 4.828 | (+0.03, +0.84) | 4.040 -> 4.160 | (-0.05, +0.26) |
+| 1 | 7.776 -> 8.200 | (-0.15, +1.06) | 6.463 -> 6.474 | (-0.12, +0.16) |
+| 2 | 9.721 -> 9.862 | (-0.32, +0.47) | 8.034 -> 7.793 | (-0.46, -0.00) |
+| 3 | 11.584 -> 11.092 | (-0.88, -0.12) | 10.439 -> 9.795 | (-1.01, -0.32) |
+
+Smoke-day RMSE: dev 6.33 / 11.04 / 13.83 / 16.71 -> 7.07 / 11.73 / 14.06 / 15.94;
+inner 6.14 / 9.82 / 11.62 / 16.16 -> 6.33 / 9.82 / 11.21 / 15.18. USG CSI dev
+0.668 / 0.522 / 0.437 / 0.306, inner 0.661 / 0.444 / 0.240 / 0.114. Coverage 0.89-0.90.
+Removing the day 0-1 inputs did not protect days 0-1: in the shared network the day
+2-3 inputs still moved them, and on dev lead 0 is now worse with its interval above 0.
+ACCEPTANCE: FAIL cams2, inner_cams2: dev lead 0 worse (interval above 0); dev leads 1-2 not better.
+
+What this shows. CAMS is the first input that improves day 3 on both folds (dev 11.58
+-> 11.19 and 11.09; inner 10.44 -> 9.79 in both variants; three of the four intervals
+below 0), and on the 2022 fold it also helps day 2. But day 3 is outside the primary
+criterion (section 6, metric 5), and on the 2023 dev weeks CAMS makes days 0-2
+slightly worse. CAMS raw skill at day 3 beats NOAA's chain (13.7 vs. 15.5), which fits:
+at day 3 NOAA's chain is mostly persistence. Not merged. Code (`build-table --cams`,
+the point extraction and its tests) kept on branch `conrad/b15-cams` (5a2a739).
+
+Not tried, for the team to weigh: CAMS used only by a separate day-3 network (the
+`--late-net` code on `conrad/b15-late-net`), so days 0-2 stay exactly as now. That would
+be a day-3-only gain, which the primary criterion does not count; whether a secondary
+day-3 improvement is worth a model change before the freeze is a team decision.
+Caveat in any case: CAMS was upgraded during 2021-2023 and again later (versions not
+checked here), so a test-season version change is possible, as with AQM.

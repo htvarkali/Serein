@@ -1,0 +1,144 @@
+.forecast-explorer.dark {
+  --background: #080e0b;
+  --foreground: #f1f8f2;
+  --card: #101914;
+  --card-foreground: #f1f8f2;
+  --popover: #101914;
+  --popover-foreground: #f1f8f2;
+  --primary: #a0ef9b;
+  --primary-foreground: #102213;
+  --secondary: #1b3524;
+  --secondary-foreground: #e7f8eb;
+  --muted: #17261d;
+  --muted-foreground: #aabeb0;
+  --accent-c: #1a3324;
+  --accent-foreground: #f1f8f2;
+  --border: #2b4234;
+  --input: #365442;
+  --ring: #a0ef9b;
+  --chart-1: #9cec9a;
+  --chart-2: #94bbd0;
+}
+
+.forecast-explorer__masthead {
+  background:
+    radial-gradient(ellipse at 84% 0%, #72d98625, transparent 68%),
+    linear-gradient(#b3ffc708 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, #b3ffc708 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(115deg, #142218, #0d1711 68%);
+}
+
+.forecast-explorer__panel {
+  box-shadow: 0 12px 30px #0003;
+}
+
+.forecast-explorer__map {
+  height: clamp(19rem, 50svh, 30rem);
+}
+
+@media (width >= 64rem) {
+  .forecast-explorer__map {
+    height: clamp(19rem, calc(100svh - 32rem), 42rem);
+  }
+}
+
+.forecast-explorer__day {
+  background: linear-gradient(150deg, #16271c, #101b14);
+}
+
+.forecast-explorer__segmented button[aria-pressed="true"] {
+  background: #264733;
+  color: var(--primary);
+}
+
+.forecast-explorer__timeline {
+  background: linear-gradient(100deg, #15241b, #111a15 65%);
+}
+
+.forecast-explorer .forecast-explorer__play {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.forecast-explorer .forecast-explorer__play:hover {
+  background: #c0fab9;
+}
+
+.forecast-explorer__range {
+  display: block;
+  appearance: none;
+  height: 2.1rem;
+  margin: 0;
+  cursor: pointer;
+  background: transparent;
+}
+
+.forecast-explorer__range:disabled {
+  cursor: default;
+  opacity: .5;
+}
+
+.forecast-explorer__range:focus-visible {
+  border-radius: .35rem;
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.forecast-explorer__range::-webkit-slider-runnable-track {
+  height: .35rem;
+  border-radius: .5rem;
+  background: linear-gradient(to right, var(--primary) var(--timeline-progress), #355641 var(--timeline-progress));
+}
+
+.forecast-explorer__range::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-top: -.35rem;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+  background: #13291b;
+  box-shadow: 0 0 0 3px #a0ef9b28;
+}
+
+.forecast-explorer__range::-moz-range-track {
+  height: .35rem;
+  border-radius: .5rem;
+  background: #355641;
+}
+
+.forecast-explorer__range::-moz-range-progress {
+  height: .35rem;
+  border-radius: .5rem;
+  background: var(--primary);
+}
+
+.forecast-explorer__range::-moz-range-thumb {
+  width: .8rem;
+  height: .8rem;
+  border: 2px solid var(--primary);
+  border-radius: 50%;
+  background: #13291b;
+}
+
+.forecast-explorer .maplibregl-ctrl-group {
+  background: #0d1b13f5;
+  box-shadow: 0 0 0 1px #78b5898c;
+}
+
+.forecast-explorer .maplibregl-ctrl-group button {
+  width: 34px;
+  height: 34px;
+}
+
+.forecast-explorer .maplibregl-ctrl-group button + button {
+  border-top-color: var(--border);
+}
+
+.forecast-explorer .maplibregl-ctrl-group button:hover {
+  background-color: #284333;
+}
+
+.forecast-explorer .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+  filter: invert(1);
+}

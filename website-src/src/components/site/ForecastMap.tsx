@@ -252,12 +252,12 @@ export default function ForecastMap({ data, which, hour, playing, people, showPe
   }, [playing, phase])
 
   return (
-    <div className="relative h-[clamp(19rem,52vh,37rem)] overflow-hidden bg-[#111a30]">
+    <div className="relative forecast-explorer__map overflow-hidden bg-[#101e15]">
       {/* Inline position: maplibre-gl.css sets .maplibregl-map to position: relative, which
           beats Tailwind's layered "absolute" class and collapsed the map to 0 px tall. */}
       <div ref={containerRef} style={{ position: "absolute", inset: 0 }} inert={phase !== "ready"} />
       {phase !== "ready" && (
-        <div className="absolute inset-0 grid place-items-center bg-[#0d1528] p-6 text-center">
+        <div className="absolute inset-0 grid place-items-center bg-background p-6 text-center">
           <div className="max-w-xs space-y-3" role="status">
             {phase === "loading" ? <p>Loading the terrain map…</p> : <>
               <p className="font-medium">The terrain map is unavailable.</p>

@@ -460,6 +460,71 @@ B-15 stays open. Five approaches have now failed; the day 2-3 peak shortfall loo
 limited by what the inputs say about smoke two and three days ahead, not by how the
 model is trained. The only untried route is new information for those days.
 
+## 2026-11-29 B-15: a fitted linear correction of the point forecast (`backtest --point-recal`)
+
+Hypothesis: every B-15 try so far changed the inputs or the training, and each one
+moved days 0-1 through the shared network. Try 1 moved the point forecast after
+training, but by a fixed rule (a log-normal mean) that was not fitted to anything and
+moved every forecast up. A forecast that is too flat at days 2-3 (missed peaks, small
+forecasts slightly too high) is fixed for RMSE by the least-squares line from forecast
+to observation, which the calibration weeks can estimate. Change: for each lead
+separately, fit `y = a + b * median` by ordinary least squares in µg/m³ on the conformal
+calibration rows (the same rows and the same hidden-monitor exclusion as the interval
+calibration; even weeks in dev mode), and report `max(0, a + b * median)` as the point
+forecast. Intervals, probabilities, warnings and the conformal step are not changed, so
+coverage and USG CSI are unchanged by construction; only the point forecast and its
+RMSE move. Each lead has its own line, so a lead where no correction is needed stays
+close to `a = 0, b = 1`. Expected: slope above 1 at leads 2-3 and a lower RMSE at lead 2
+(perhaps 3), little change at leads 0-1. Risk: the even and odd weeks of 2023 contain
+different smoke episodes, so a slope driven by a few peaks may not carry over.
+
+Fixed before any run: one variant only (OLS, no clipping of `a` or `b`). Baselines
+`base_20261129` and `inner_base_20261129` (today's code, provided tables); new runs
+`b15_recal` and `inner_b15_recal` (same tables and seeds), all with `--no-gbm
+--no-ablation`. Because the trained networks are identical, the new runs must reproduce
+the baselines' medians exactly before the correction (checked). Hidden-monitor runs
+(`b15_recal_holdout` vs. `base_20261129_holdout`, `--holdout-sites 0.2 --no-gbm`) only if
+the primary test passes on both folds. Same acceptance rule as at the top.
+
+Checks. `base_20261129` and `inner_base_20261129` reproduce `base_20261128` and
+`inner_base_20261128` exactly (every SmokeCast column, all 32,725 rows). The new runs
+(code 4906a73) have identical intervals and probabilities to the baselines, and their
+point forecast equals `max(0, a + b * baseline median)` on every row, so the networks
+are the same and only the correction differs.
+
+Fitted lines (a, b) per lead 0-3, dev (even weeks of 2023): (-0.24, 1.04), (-0.18, 1.08),
+(+1.01, 0.94), (+0.83, 1.02); inner (even weeks of 2022): (+1.13, 0.90), (-0.04, 1.09),
+(+0.10, 1.02), (+1.56, 0.84). The slopes are all within 0.84-1.09 and not consistently
+above 1 at days 2-3 (expected above 1): conditional on the forecast, the model is not
+too flat. The peak shortfall is a shortfall conditional on the observation, which a
+monotone correction of a reasonable forecast cannot remove.
+
+Result, dev (`b15_recal` vs. `base_20261129`) and inner fold (`inner_b15_recal` vs.
+`inner_base_20261129`); RMSE new - current with the 95% day-bootstrap interval:
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 0 | 4.362 -> 4.373 | (-0.06, +0.08) | 4.040 -> 4.209 | (-0.02, +0.35) |
+| 1 | 7.776 -> 7.737 | (-0.19, +0.14) | 6.463 -> 6.555 | (-0.04, +0.26) |
+| 2 | 9.721 -> 9.769 | (-0.10, +0.15) | 8.034 -> 8.097 | (+0.02, +0.11) |
+| 3 | 11.584 -> 11.561 | (-0.12, +0.11) | 10.439 -> 10.031 | (-0.65, -0.21) |
+
+Smoke-day RMSE, dev: 6.33 / 11.04 / 13.83 / 16.71 -> 6.34 / 10.94 / 13.92 / 16.70; inner:
+6.14 / 9.82 / 11.62 / 16.16 -> 6.40 / 9.95 / 11.72 / 15.50. 90% coverage unchanged by
+construction (dev 0.89-0.91, inner 0.89-0.91). USG CSI of the point forecast's category
+(the `smokecast` row of `metrics.csv`; the warning rule itself is unchanged) moved by at
+most 0.02 either way. The only clear change is the inner-fold day 3, where a slope of
+0.84 shrinks the forecast; it is not repeated on dev and is outside the primary
+criterion. Not merged; the option and its tests are kept on branch
+`conrad/b15-point-recal-code` (4906a73). Hidden-monitor run not made because the primary
+test failed.
+ACCEPTANCE: FAIL b15_recal, inner_b15_recal: no lead 1-2 gain on dev; inner lead 2 worse with the interval above 0.
+
+B-15 stays open. Seven approaches have now failed. This one adds a diagnostic: the
+forecast is already close to calibrated in the least-squares sense on both folds
+(slopes near 1), so a fixed post-processing step has little to gain, and the peak
+shortfall at days 2-3 needs new information about those days.
+
 ## 2026-11-23 W-13: hour-by-hour accuracy (evaluation, no model change)
 
 Full results in `docs/HOURLY_ACCURACY.md`. The Serein-scaled hourly field beats NOAA's raw

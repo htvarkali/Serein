@@ -166,11 +166,13 @@ export default function World() {
 
   function togglePeople(enabled: boolean) {
     setShowPeople(enabled)
-    if (!enabled || people) return
-    setPeopleFailed(false)
-    loadPeople().then(setPeople).catch(() => setPeopleFailed(true))
-    // Schools and hospitals are optional: without the file the counts simply do not show.
-    loadPlaces().then(setPlaces).catch(() => undefined)
+    if (!enabled) return
+    if (!people) {
+      setPeopleFailed(false)
+      loadPeople().then(setPeople).catch(() => setPeopleFailed(true))
+    }
+    // Loading the locations separately lets the overlay retry either failed file.
+    if (!places) loadPlaces().then(setPlaces).catch(() => undefined)
   }
 
   return (
@@ -284,7 +286,7 @@ export default function World() {
                     About <strong className="text-foreground">{compact.format(farOnly ? counts.farUsg : counts.usg)}</strong> residents live in the {farOnly ? "selected distant tracts" : "tracts"} where this hourly illustration exceeds 35.5 µg/m³. This estimate uses census tract centers and outdoor concentrations.
                   </p>}
                   {placeCounts && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    At this hour, <strong className="text-foreground">{placeCounts.schools.toLocaleString("en-US")}</strong> public schools and <strong className="text-foreground">{placeCounts.hospitals.toLocaleString("en-US")}</strong> hospitals are where the map exceeds 35.5 µg/m³ (outdoor air).
+                    At this hour, <strong className="text-foreground">{placeCounts.schools.toLocaleString("en-US")}</strong> public school locations and <strong className="text-foreground">{placeCounts.hospitals.toLocaleString("en-US")}</strong> hospital locations are in areas with estimated outdoor PM₂.₅ of at least 35.5 µg/m³.
                   </p>}
                 </> : <p className="mt-3 text-xs text-muted-foreground" role="status">Loading population data…</p>)}
               </div>
@@ -298,6 +300,7 @@ export default function World() {
           </summary>
           <div className="space-y-2 px-4 pb-4 leading-relaxed text-muted-foreground">
             <p>{data?.source}</p>
+            {showPeople && places && <p>{places.source} The map uses the same location snapshots for archived runs.</p>}
             <p>Smoke values are estimates at monitor or grid locations. Buildings, terrain, and roads are geographic context. Use the daily outlook for advance planning and <a href="https://www.airnow.gov/" className="text-primary underline">AirNow</a> for current air quality.</p>
             <Link className="inline-block text-primary underline" to="/about">See data sources and methods</Link>
           </div>

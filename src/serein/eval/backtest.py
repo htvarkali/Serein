@@ -180,6 +180,25 @@ def cutoff_for_hit_rate(p_exceed: np.ndarray, obs: np.ndarray, target: float,
     return 0.0125
 
 
+def fit_point_line(point: np.ndarray, obs: np.ndarray) -> tuple[float, float]:
+    """Least-squares line obs = a + b * point (µg/m³) on calibration rows.
+
+    Experiment (B-15): the corrected point forecast is max(0, a + b * point). Rows
+    where either value is missing are skipped; with fewer than 2 usable rows, or no
+    spread in the forecast, the identity (0, 1) is returned.
+    """
+    ok = np.isfinite(point) & np.isfinite(obs)
+    x, y = np.asarray(point, float)[ok], np.asarray(obs, float)[ok]
+    if len(x) < 2 or np.ptp(x) == 0:
+        return 0.0, 1.0
+    b, a = np.polyfit(x, y, 1)
+    return float(a), float(b)
+
+
+def apply_point_line(point: np.ndarray, a: float, b: float) -> np.ndarray:
+    return np.maximum(0.0, a + b * np.asarray(point, float))
+
+
 DIAL_TARGETS = (0.80, 0.90)
 # Low-confidence flag: a 90% range wider (log scale) than this share of calibration rows.
 FLAG_QUANTILE = 0.90  # hit rates on calibration rows for the sensitive settings
@@ -379,6 +398,20 @@ def run_backtest(study: Study, args) -> dict:
     dates = test["issue_date"].to_numpy()
     base_preds = baselines(test, prep, leads)
     point_preds = {k: np.expm1(v[..., list(levels[k]).index(0.5)]) for k, v in preds_q.items()}
+    if getattr(args, "point_recal", False):
+        # B-15 experiment: per-lead least-squares line from the calibrated median to the
+        # observation, fitted on the conformal rows (hidden monitors excluded, as for the
+        # intervals). Only the point forecast changes.
+        y_cf = conf[[f"y_L{lead}" for lead in leads]].to_numpy(dtype=float, copy=True)
+        y_cf[hidden_conf] = np.nan
+        med_cf = np.expm1(q_conf_cal[..., QUANTILES.index(0.5)])
+        lines = {}
+        for li, lead in enumerate(leads):
+            a, b = fit_point_line(med_cf[:, li], y_cf[:, li])
+            lines[str(lead)] = {"a": a, "b": b}
+            point_preds["smokecast"][:, li] = apply_point_line(point_preds["smokecast"][:, li], a, b)
+        (out_dir / "point_recal.json").write_text(json.dumps(lines, indent=1))
+        log(f"point forecast line obs = a + b * median, fitted on calibration rows: {lines}")
     allp = {**point_preds, **base_preds}
 
     subsets = {

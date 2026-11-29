@@ -460,6 +460,32 @@ B-15 stays open. Five approaches have now failed; the day 2-3 peak shortfall loo
 limited by what the inputs say about smoke two and three days ahead, not by how the
 model is trained. The only untried route is new information for those days.
 
+## 2026-11-29 B-15: a fitted linear correction of the point forecast (`backtest --point-recal`)
+
+Hypothesis: every B-15 try so far changed the inputs or the training, and each one
+moved days 0-1 through the shared network. Try 1 moved the point forecast after
+training, but by a fixed rule (a log-normal mean) that was not fitted to anything and
+moved every forecast up. A forecast that is too flat at days 2-3 (missed peaks, small
+forecasts slightly too high) is fixed for RMSE by the least-squares line from forecast
+to observation, which the calibration weeks can estimate. Change: for each lead
+separately, fit `y = a + b * median` by ordinary least squares in µg/m³ on the conformal
+calibration rows (the same rows and the same hidden-monitor exclusion as the interval
+calibration; even weeks in dev mode), and report `max(0, a + b * median)` as the point
+forecast. Intervals, probabilities, warnings and the conformal step are not changed, so
+coverage and USG CSI are unchanged by construction; only the point forecast and its
+RMSE move. Each lead has its own line, so a lead where no correction is needed stays
+close to `a = 0, b = 1`. Expected: slope above 1 at leads 2-3 and a lower RMSE at lead 2
+(perhaps 3), little change at leads 0-1. Risk: the even and odd weeks of 2023 contain
+different smoke episodes, so a slope driven by a few peaks may not carry over.
+
+Fixed before any run: one variant only (OLS, no clipping of `a` or `b`). Baselines
+`base_20261129` and `inner_base_20261129` (today's code, provided tables); new runs
+`b15_recal` and `inner_b15_recal` (same tables and seeds), all with `--no-gbm
+--no-ablation`. Because the trained networks are identical, the new runs must reproduce
+the baselines' medians exactly before the correction (checked). Hidden-monitor runs
+(`b15_recal_holdout` vs. `base_20261129_holdout`, `--holdout-sites 0.2 --no-gbm`) only if
+the primary test passes on both folds. Same acceptance rule as at the top.
+
 ## 2026-11-23 W-13: hour-by-hour accuracy (evaluation, no model change)
 
 Full results in `docs/HOURLY_ACCURACY.md`. The Serein-scaled hourly field beats NOAA's raw

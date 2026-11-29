@@ -57,7 +57,7 @@ done from a laptop with the repo.
 | B-16 | Smoke-transport features | Same |
 | W-8 | The live map should show each day's chance, warning and low-confidence flag. The live file of Nov 27 has none of them, so the daily job did not find `prob_recal.json`, `warn_cutoffs.json` and `flag_width.json` in `outputs/backtest/west_us_live_v1/` (those files were added to the backtest on 2026-11-23; the live model was trained on 2026-11-22) | Look for the line "note: ... not found" in the daily job's log. If the files are missing, the live model needs them from its own calibration rows, which means rerunning its backtest; do not copy them from another run |
 | W-11 | Daily live update | Working: the job pushed new forecasts on Nov 25, 26 and 27 |
-| W-17 | Schools and hospitals under unhealthy smoke | Counting code done 2026-11-27 (`serein.places`, shown on the map with the population overlay). One step left: download the two public files named in `src/serein/places.py`, run it, rebuild the site |
+| W-17 | Estimated smoke at schools, hospitals, farms and work sites | School and hospital location files built from NCES EDGE 2023-24 and HIFLD Next v1.1.0. Turn on Population overlay to see the counts by hour. Farms and work sites remain open. |
 | W-10 | 3D buildings: photorealistic cities not checked | Low priority; check once on a desktop browser |
 | W-12 | Lighter site for phones: check on real phones | Anyone with a phone: open each page on cellular data, note anything slow or broken |
 

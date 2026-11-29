@@ -5,16 +5,17 @@ and hospitals sit where the map is at or above 35.5 µg/m³ (website/data/places
 Only coordinates are kept, rounded to about 100 m; no names.
 
 Inputs (free public downloads, saved anywhere):
-- NCES EDGE public school locations, school year 2023-24 (CSV inside the zip):
-  https://nces.ed.gov/programs/edge/Geographic/SchoolLocations
-- HIFLD hospitals (CSV export): https://hifld-geoplatform.hub.arcgis.com/ , "Hospitals".
+- NCES EDGE public school locations, 2023-24 (CSV with LAT and LON):
+  https://catalog.data.gov/dataset/public-school-locations-2023-24
+- HIFLD Next hospitals v1.1.0 (2026-04-06; export LATITUDE, LONGITUDE and STATUS to CSV):
+  https://hifld.publicenvirodata.org/collections/hifld/datasets/hospitals-3/files/hospitals-3
   Rows whose STATUS is not OPEN are dropped when that column exists.
 
     uv run python -m serein.places --schools EDGE_GEOCODE_PUBLICSCH_2324.csv \\
         --hospitals Hospitals.csv --out website-src/public/data/places.json
 
-Then rebuild the site (website-src: npx vite build). Until this runs, the shipped file
-has empty lists and the map shows no counts.
+Then rebuild the site with npm run build in website-src. The map uses these location
+snapshots for both live and archived forecasts.
 """
 
 from __future__ import annotations
@@ -57,8 +58,11 @@ def points(df: pd.DataFrame, region: dict) -> list[list[float]]:
 def build(schools: pd.DataFrame, hospitals: pd.DataFrame, region: dict) -> dict:
     s, h = points(schools, region), points(hospitals, region)
     return {
-        "source": ("Public schools: NCES EDGE school locations, 2023-24. Hospitals: HIFLD, "
-                   "open hospitals. Locations rounded to about 100 m."),
+        "source": (
+            "Public schools: NCES EDGE public school locations, 2023-24. "
+            "Hospitals: HIFLD Next v1.1.0 (2026-04-06), records marked OPEN. "
+            "Study-box coordinates rounded to three decimals and deduplicated."
+        ),
         "schools": s,
         "hospitals": h,
     }

@@ -303,3 +303,17 @@ The automatic checks now also build the site (`.github/workflows/ci.yml`, job `w
 a fresh install, a type check, a build into a temporary folder and
 `scripts/check_website.py` on the result. The committed `website/` is not compared,
 because builds on different machines differ in the last decimal of a few CSS colors.
+
+## Follow-up, 2026-11-29: the redesigned Forecast Explorer
+
+The map page was redesigned in black and green (commit 70dc8bd). Checked on a fresh
+build, which matched the committed `website/` byte for byte:
+
+- `ci_smoke.js` and `phone_check.js`: no page errors, no missing files, no sideways
+  scrolling at 360, 390 and 1280 px.
+- axe-core at every impact level, after switching to the August 2023 example and
+  turning on the population overlay: no issues, at laptop size and at phone size with
+  reduce motion on.
+- Play and the hour slider work; the overlay shows residents, schools and hospitals.
+- The overlay switch measures 32 by 18 px, but its touch area is enlarged to about
+  56 by 42 px (`after:-inset-3`), so it is fine. No fixes were needed.

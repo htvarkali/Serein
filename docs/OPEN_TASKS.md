@@ -53,13 +53,13 @@ done from a laptop with the repo.
 |---|---|---|
 | A-14 | PurpleAir history, after the cost estimate is approved | Choose the channel first: [correction check](PURPLEAIR_CORRECTION_CHECK.md) |
 | D-3 | Decide whether to send the PurpleAir research-access request | Team decision; [draft](drafts/purpleair_data_request.md) |
-| B-15 | Peaks under-predicted at days 2-3; four ideas failed | Only before the freeze, and only under the acceptance rule in `docs/EXPERIMENTS.md` |
+| B-15 | Peaks under-predicted at days 2-3; seven approaches have failed, the latest two on Nov 28-29 (ECMWF CAMS as an input, a fitted correction of the point forecast) | Only before the freeze, and only under the acceptance rule in `docs/EXPERIMENTS.md` |
 | B-16 | Smoke-transport features | Same |
 | W-8 | The live map should show each day's chance, warning and low-confidence flag. The live file of Nov 27 has none of them: the live model `west_us_live_v1` was trained on 2026-11-22, before the backtest started saving `prob_recal.json`, `warn_cutoffs.json` and `flag_width.json` | On the Data PC, two commands (added 2026-11-27, nothing is retrained): `uv run python -m serein.eval.run_settings --run west_us_dev --check` must print "identical" three times; then `uv run python -m serein.eval.run_settings --run west_us_live_v1`. The next daily job adds the values to the site |
 | W-11 | Daily live update | Working: the job pushed new forecasts on Nov 25, 26 and 27 |
 | W-17 | Estimated smoke at schools, hospitals, farms and work sites | School and hospital location files built from NCES EDGE 2023-24 and HIFLD Next v1.1.0. Turn on Population overlay to see the counts by hour. Farms and work sites remain open. |
 | W-10 | 3D buildings: photorealistic cities not checked | Low priority; check once on a desktop browser |
-| W-12 | Lighter site for phones: check on real phones | Anyone with a phone: open each page on cellular data, note anything slow or broken |
+| W-12 | Lighter site for phones: check on real phones | The redesigned map page passed the automated phone, accessibility and reduced-motion checks on 2026-11-29. Still worth one look on a real phone: open each page on cellular data, note anything slow or broken |
 
 ## Done on 2026-11-27 from this list
 
@@ -76,3 +76,12 @@ done from a laptop with the repo.
 - Later the same day: video graphics (`docs/video/`), the clinician and Spanish review
   packets (`docs/review/`), and a number check across the README, Brief, website,
   judge Q&A, pitch, one-pager and video script (two stale numbers fixed).
+
+## Done on 2026-11-28 and 2026-11-29
+
+- W-8: `serein.eval.run_settings` added; Aadi runs it once (row above).
+- W-17: a teammate built the school and hospital files (14,555 schools, 926 hospitals);
+  the map counts them each hour. Judge Q&A answer 26 uses the August 2023 example.
+- Failed-experiment count brought to fifteen in the Brief, judge Q&A and pitch.
+- The redesigned map page checked: no page errors, no sideways scrolling, no axe
+  issues at any level, at phone and laptop size and with reduce motion on.

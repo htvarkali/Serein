@@ -6,10 +6,11 @@ from types import SimpleNamespace
 
 import pandas as pd
 import pytest
+import torch
+from test_prob_recal_saved import _smoky_table
 
 from serein.config import Study
 from serein.eval import backtest, run_settings
-from tests.test_prob_recal_saved import _smoky_table
 
 FILES = run_settings.FILES
 
@@ -27,6 +28,8 @@ def trained_run(tmp_path, monkeypatch):
     monkeypatch.setattr(backtest, "processed_dir", lambda study: cache)
     monkeypatch.setattr(backtest, "load_points", lambda name: points.copy())
     monkeypatch.setattr(backtest, "load_forecasts", lambda days: pd.DataFrame())
+    # rebuild() runs the saved model on the CPU; train there too so both sides match exactly
+    monkeypatch.setattr("serein.models.train._device", lambda: torch.device("cpu"))
     study = Study({"name": "synthetic_settings", "leads": [0, 1],
                    "graph": {"k_neighbors": 2, "max_km": 300}})
     args = SimpleNamespace(final=False, tag="dev", train="train", calibrate="calibrate", test="test",

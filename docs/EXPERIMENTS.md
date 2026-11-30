@@ -760,3 +760,29 @@ be a day-3-only gain, which the primary criterion does not count; whether a seco
 day-3 improvement is worth a model change before the freeze is a team decision.
 Caveat in any case: CAMS was upgraded during 2021-2023 and again later (versions not
 checked here), so a test-season version change is possible, as with AQM.
+
+## 2026-11-30 D-4: a 3-hour posting delay on fire detections (`fire_lag_hours: 3`)
+
+Task D-4 preparation (freeze checklist item 1, code review 2026-11-27 item 1). Not a
+model improvement and not judged by the acceptance rule: it measures option B of the
+checklist so the team can choose between option A (state in section 3 that no posting
+delay is modeled) and option B (model a 3-hour delay) with numbers in hand. Nothing
+in `configs/` changes on this branch; the delay is set only in a scratch copy of the
+config used to build the tables.
+
+Hypothesis: the effect is small. The fire inputs move development RMSE by 1-4% when
+removed entirely (`docs/METHODS.md`). A 3-hour delay removes only detections made
+from 15:30 to 18:30 UTC on the issue day (mostly the morning Terra MODIS and some
+VIIRS passes over the West), and the window still covers the 21 hours before. Expected:
+dev and inner-fold RMSE change by less than 0.1 µg/m³ at every lead with day-bootstrap
+intervals that include 0; coverage stays within 0.88-0.92; hidden-monitor RMSE about
+unchanged.
+
+Fixed before any run: tables `train_firelag3`, `calibrate_firelag3` (dev) and
+`train_y2021_firelag3`, `calibrate_y2022_firelag3` (inner fold), built with the same
+arguments as the provided tables and `fire_lag_hours: 3`; they must equal the provided
+tables in every column except the fire inputs. Runs `firelag3`, `inner_firelag3` against
+`base_20261130`, `inner_base_20261130` (today's code, provided tables), all with
+`--no-gbm --no-ablation`; hidden-monitor runs `firelag3_holdout` against
+`base_20261130_holdout` (`--holdout-sites 0.2 --no-gbm --no-ablation`). All are reported
+whatever they show.

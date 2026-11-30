@@ -786,3 +786,41 @@ tables in every column except the fire inputs. Runs `firelag3`, `inner_firelag3`
 `--no-gbm --no-ablation`; hidden-monitor runs `firelag3_holdout` against
 `base_20261130_holdout` (`--holdout-sites 0.2 --no-gbm --no-ablation`). All are reported
 whatever they show.
+
+Checks. The four rebuilt tables have the same rows and columns as the provided ones;
+only the five fire inputs differ (`frp_50`, `frp_100`, `frp_250`, `frp_upwind_250`,
+`fire_dist_km`; for example `frp_250` on 41% of training rows, with almost the same
+season mean, because the 24-hour window now runs from 27 h to 3 h before issue and
+gains the detections at its start that it loses at its end). Baselines `base_20261130`
+and `inner_base_20261130` reproduce `base_20261129` and `inner_base_20261129` exactly
+at every lead; `base_20261130_holdout` reproduces the 2026-11-27 hidden-monitor numbers
+(6.99 / 8.53 / 10.05 / 11.52). All runs on committed code 4fac219.
+
+Result (RMSE current -> 3-hour delay, 95% day-bootstrap interval of the difference):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval | Hidden monitors (dev) |
+|---|---|---|---|---|---|
+| 0 | 4.362 -> 4.500 | (-0.04, +0.29) | 4.040 -> 4.038 | (-0.08, +0.06) | 6.99 -> 6.94 |
+| 1 | 7.776 -> 7.895 | (-0.05, +0.30) | 6.463 -> 6.478 | (-0.03, +0.05) | 8.53 -> 8.47 |
+| 2 | 9.721 -> 9.589 | (-0.33, +0.04) | 8.034 -> 8.060 | (-0.03, +0.08) | 10.05 -> 10.01 |
+| 3 | 11.584 -> 11.353 | (-0.42, -0.09) | 10.439 -> 10.713 | (+0.16, +0.40) | 11.52 -> 11.33 |
+
+Smoke-day RMSE, dev: 6.33 / 11.04 / 13.83 / 16.71 -> 6.55 / 11.23 / 13.63 / 16.36;
+inner: 6.14 / 9.82 / 11.62 / 16.16 -> 6.12 / 9.84 / 11.71 / 16.64. USG CSI dev
+0.656 / 0.535 / 0.435 / 0.287 -> 0.665 / 0.537 / 0.462 / 0.322; inner 0.673 / 0.459 /
+0.230 / 0.120 -> 0.679 / 0.467 / 0.228 / 0.112. 90% coverage 0.89-0.91 in every run.
+
+The hypothesis held only in part. No lead moves the same way on both folds: at day 3
+the delay is better on dev (interval below 0) and worse on the inner fold (interval
+above 0), and days 0-1 are slightly worse on dev with intervals that include 0. The
+changes (up to 0.27 µg/m³) are larger than expected, but they are the size of the
+shifts other small input changes produced in this record (for example the GOES and
+fire-monitor tries), which also flipped sign between folds. So a 3-hour delay changes
+which network training finds, not how much the fire inputs can tell it: there is no
+evidence that the missing posting delay makes the development results look better
+than a live forecast would be. For the D-4 decision: option B costs about 25 minutes
+of computer time here (four table builds, three backtests), not a day, and changes the
+headline dev numbers by at most about 0.2 µg/m³ in either direction; option A needs no
+rerun. Which one to take is still the team's decision; `configs/west_us.yaml` is
+unchanged.
+ACCEPTANCE: not a model change (measurement for the D-4 fire-detection decision; no configs or model code changed).

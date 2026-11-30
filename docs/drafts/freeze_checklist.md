@@ -24,7 +24,18 @@ Change-log row:
 > | [date] | Section 3: fire-detection source and timing stated as the code runs them (no model settings changed) | Code review 2026-11-27, item 1. The section said FIRMS; the default is HMS fire points. No posting delay is modeled; the fire ablation bounds the effect |
 
 **Option B: add a 3-hour posting delay.** Needs a rebuild and a development rerun
-before the freeze (about a day of computer time on the data machine).
+before the freeze (about 25 minutes of computer time: four table builds and three
+backtests, measured 2026-11-30).
+
+Measured 2026-11-30 (`docs/EXPERIMENTS.md`, runs `firelag3`, `inner_firelag3`,
+`firelag3_holdout`, scratch config only): only the five fire inputs change. Dev RMSE
+4.36 / 7.78 / 9.72 / 11.58 -> 4.50 / 7.90 / 9.59 / 11.35; inner fold 4.04 / 6.46 /
+8.03 / 10.44 -> 4.04 / 6.48 / 8.06 / 10.71; hidden monitors 6.99 / 8.53 / 10.05 / 11.52
+-> 6.94 / 8.47 / 10.01 / 11.33; coverage 0.89-0.91. No lead moves the same way on both
+folds (day 3: dev better, inner worse, both intervals clear of 0), the same pattern as
+other small input changes. So the missing delay does not make the development results
+look better than a live forecast would be, and option B would move the headline dev
+numbers by up to about 0.2 µg/m³ either way.
 
 1. In `configs/west_us.yaml` set `fire_lag_hours: 3`.
 2. Rebuild the tables (`uv run serein build-table --split train` and `--split calibrate`).

@@ -78,12 +78,13 @@ worst, and a flat daily value was as accurate. So our advice is per day, not per
 and the site says so (`docs/HOURLY_ACCURACY.md`).
 
 **10. What did you try that failed?**
-A lot, and we wrote each one down before running it. The experiment log has twelve
-runs marked as failing our acceptance rule as of November 27: a different point
+A lot, and we wrote each one down before running it. The experiment log has fifteen
+runs marked as failing our acceptance rule as of November 29: a different point
 forecast, heavier weighting of smoky days, training on the error in µg/m³, a separate
-network for days 2-3, fire growth, partial-day inputs, smoke-cover history, an extra
-training season, satellite smoke haze, temporary fire monitors twice, and ten ensemble
-members in place of five. One change passed: recalibrating the warning probabilities.
+network for days 2-3, a fitted correction of the point forecast, fire growth,
+partial-day inputs, smoke-cover history, an extra training season, satellite smoke
+haze, temporary fire monitors twice, ten ensemble members in place of five, and
+ECMWF's CAMS smoke forecast as an input in two versions written down before each run. One change passed: recalibrating the warning probabilities.
 We keep the failures because they show the acceptance rule is real
 (`docs/EXPERIMENTS.md`).
 
@@ -181,7 +182,7 @@ true once the reference list names the tools. Conrad's rules say a submission "m
 copy or use other materials- including artificial intelligence (AI) tools- without
 properly citing the source." See the note at the end of `references_DRAFT.md`.]
 
-## Added 2026-11-27 (from the code review and the website check)
+## Added 2026-11-27 and later (code review, website check, map counts)
 
 **23. Your forecast counts fire detections up to issue time. Would a live forecast
 really have all of them?**
@@ -213,6 +214,16 @@ screenshot of the green, yellow or red plan from our demo app (`app/streamlit_ap
 more screenshots in `docs/demo/`). The public planner stays general because the child
 model has been tested only on simulated children. Real families come after a clinician
 reviews the wording (README C-8) and we have parent interviews (E-1).
+
+**26. How many schools does a smoke event like this actually touch?**
+In the forecast issued August 18, 2023, at the worst hour of the map (Sunday, August 20,
+1 p.m.), about 3,100 public schools and 170 hospitals in the West sat where Serein's
+map was at or above 35.5 µg/m³, along with about 10.7 million residents. NOAA's map for
+the same hour showed about 1,400 schools and 84 hospitals. Two cautions, said out loud:
+this is a forecast, not measured air, and the hour-by-hour shape comes from NOAA, which
+we found cannot tell which hours of a day will be worst; only the daily level is
+tested. The counts come from the map's population overlay (school locations from NCES,
+hospitals from HIFLD; Smoke World, August 2023 example, counted 2026-11-29).
 
 ## Numbers to have memorized (development, 2023; replace after D-5)
 

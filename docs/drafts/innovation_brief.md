@@ -87,7 +87,7 @@ Against EPA's official AQI forecast, one day ahead: Serein had the right AQI cat
 - With 20% of monitors hidden, it beat NOAA at the hidden sites in every distance band (8.5 vs. 11.1 µg/m³ a day ahead), so it can serve neighborhoods with no monitor. In the lowest-income fifth of western neighborhoods, 10.8% of people live 25 km or more from any EPA monitor, vs. 0.6% in the highest-income fifth (Census ACS 2019-2023; docs/EQUITY.md).
 - Warning probabilities were recalibrated: a stated 60% chance of an unhealthy day comes true about 60% of the time. A low-confidence flag marks the largest misses.
 - Hour by hour, Serein beat NOAA on days 0-2, but neither could tell which hours would be worst and a flat daily value was as accurate, so our advice is per day (docs/HOURLY_ACCURACY.md).
-- Twelve model changes failed our fixed acceptance test (more seasons, fire growth, satellite smoke, more ensemble members, a separate network for days 2-3), and five blends did no better (all logged in docs/EXPERIMENTS.md).
+- Fifteen model changes failed our fixed acceptance test (more seasons, fire growth, satellite smoke, another forecast model, more ensemble members, a separate network for days 2-3), and five blends did no better (all logged in docs/EXPERIMENTS.md).
 - Removing inputs one at a time: without HRRR, tomorrow's error rose 29%; without live monitors, today's rose 66%; wind direction between monitors added nothing; fire detections helped 1-4%.
 
 [TEAM: final test results, 2024-25. Run once as a team. Paste the headline numbers here.]

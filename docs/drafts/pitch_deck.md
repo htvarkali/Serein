@@ -82,7 +82,7 @@ On the slide:
 - Shown: the forecast issued August 18, 2023. The hour-by-hour motion comes from NOAA. Neither forecast could tell which hours of a day would be worst, so our advice is per day.
 - [Picture: Smoke World showing the Pacific Northwest on August 19, 2023, with smoke shaded by air quality category over Washington and Oregon, wind lines, fire points and a time slider]
 
-Say: 2:35 to 3:20. If the room has internet, switch to the live site here and fly to a town the judges know; otherwise use this picture. Press play, click a place, show the range, flip between NOAA and Serein. Then say the limit before anyone asks: the motion you see hour by hour is NOAA’s. We tested it against real hourly readings and neither forecast could tell which hours of a day would be worst, so Serein gives a level per day.
+Say: 2:35 to 3:20. If the room has internet, switch to the live site here and fly to a town the judges know; otherwise use this picture. Press play, click a place, show the range, flip between NOAA and Serein. Then say the limit before anyone asks: the motion you see hour by hour is NOAA’s. We tested it against real hourly readings and neither forecast could tell which hours of a day would be worst, so Serein gives a level per day. If a judge asks about scale: turn on Population overlay. In the August 2023 example, at the worst hour (Sunday, Aug 20, 1 p.m.) about 3,100 public schools and 170 hospitals sat where our map was at or above 35.5, against about 1,400 schools on NOAA’s map. Say it is a forecast, and that only the daily level is tested.
 
 ## 6. A day ahead, Serein warned on more of the unhealthy days
 
@@ -141,9 +141,9 @@ On the slide:
 - The personal model is tested on 300 simulated children. A pilot needs consent, a clinician and an ethics review.
 - No customer yet
 - No district, health plan or employer has been interviewed. That comes before any sale.
-- Twelve attempts to improve accuracy failed our acceptance test. All twelve are in our public log.
+- Fifteen attempts to improve accuracy failed our acceptance test. All fifteen are in our public log.
 
-Say: 4:45 to 5:30. This slide is on purpose. Judges score practicality on whether a team knows its own limits. One: the numbers so far are development results; the final test runs once, after the method is frozen, and we will report it whatever it shows. Two: we still forecast big smoke days too low, though less than NOAA, which reaches 31% a day ahead. Three: the child model has never met a real child. Four: nobody has agreed to pay. And we kept every failed experiment: twelve runs marked as failing our own acceptance rule, with one change that passed.
+Say: 4:45 to 5:30. This slide is on purpose. Judges score practicality on whether a team knows its own limits. One: the numbers so far are development results; the final test runs once, after the method is frozen, and we will report it whatever it shows. Two: we still forecast big smoke days too low, though less than NOAA, which reaches 31% a day ahead. Three: the child model has never met a real child. Four: nobody has agreed to pay. And we kept every failed experiment: fifteen runs marked as failing our own acceptance rule, with one change that passed.
 
 ## 9. Who pays: families never do
 

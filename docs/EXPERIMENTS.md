@@ -760,3 +760,73 @@ be a day-3-only gain, which the primary criterion does not count; whether a seco
 day-3 improvement is worth a model change before the freeze is a team decision.
 Caveat in any case: CAMS was upgraded during 2021-2023 and again later (versions not
 checked here), so a test-season version change is possible, as with AQM.
+
+## 2026-12-01 B-16: smoke upwind of the monitor (`build-table --hms-upwind`)
+
+Task B-16 (smoke-transport features HRRR lacks). Hypothesis: the model sees yesterday's
+HMS smoke only at the monitor itself (`hms_prev`), and through the graph at the 10
+nearest monitors. Much Western smoke starts over forest and range land with no monitor,
+and the earlier B-16 tries all described the site's own past (FRP growth, smoke-cover
+history) or smoke already at monitors (fire monitors, GOES haze at sites). An observed
+plume that sits upwind, where nobody measures, is smoke on its way: the analyst-drawn
+HMS map sees it even where HRRR's own fire emissions or plume rise are wrong. Change:
+two inputs from the same HMS map as `hms_prev` (so no new availability question), the
+max density 0-3 at points upwind of the monitor along the HRRR 10 m wind at issue time
+(`wind_now_u10`, `wind_now_v10`, already an input): `hms_up_near` at 50 and 100 km,
+`hms_up_far` at 200 and 300 km, each on three rays (straight upwind and 30 degrees to
+either side); missing when the map is missing or the wind is not known. Expected: lower
+RMSE at leads 1-2, mostly on smoke days, little change at lead 0 (today's readings
+already show what has arrived). Risk: the 10 m wind at one hour is a rough guide to
+where smoke aloft comes from over the next 1-2 days, and the earlier input tries moved
+by 0.1-0.3 µg/m³ with the sign flipping between folds.
+
+Fixed before any run: one variant only, these two inputs. Tables `train_upwind`,
+`calibrate_upwind` (dev) and `train_y2021_upwind`, `calibrate_y2022_upwind` (inner
+fold), built with `--hms-upwind` and otherwise the same arguments as the provided
+tables; they must equal the provided tables in every other column, row for row. Runs
+`b16_upwind`, `inner_b16_upwind` against `base_20261201`, `inner_base_20261201` (today's
+code, provided tables), all with `--no-gbm --no-ablation`. The hidden-monitor runs
+(`b16_upwind_holdout` against `base_20261201_holdout`, `--holdout-sites 0.2 --no-gbm
+--no-ablation`) only if the primary test passes on both folds. Same acceptance rule as at
+the top.
+
+Checks. `base_20261201` and `inner_base_20261201` reproduce `base_20261130` and
+`inner_base_20261130` exactly (every SmokeCast column, all 32,725 rows). The four new
+tables equal the provided ones in every existing column and row; only `hms_up_near` and
+`hms_up_far` are added, missing on 0.65% of rows. Upwind smoke (near ring) is present on
+44% of training rows (HMS smoke at the site: 40%). On training rows with no smoke at the
+site yesterday, the next-day mean PM2.5 rises with upwind density (6.3 / 7.9 / 9.3 / 12.6
+µg/m³ for near-ring density 0-3), but only about 4,400 of those 77,000 rows have upwind
+smoke, and over all rows the new inputs track the target about as `hms_prev` does
+(Spearman with the day-1 mean 0.35 near, 0.34 far, 0.34 `hms_prev`). Variant runs on
+code 603589d (kept on branch `conrad/b16-upwind-smoke-code`).
+
+Result, dev (`b16_upwind` vs. `base_20261201`) and inner fold (`inner_b16_upwind` vs.
+`inner_base_20261201`); RMSE new - current with the 95% day-bootstrap interval:
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 0 | 4.362 -> 4.356 | (-0.17, +0.17) | 4.040 -> 4.280 | (+0.03, +0.44) |
+| 1 | 7.776 -> 7.842 | (-0.06, +0.17) | 6.463 -> 6.604 | (-0.05, +0.37) |
+| 2 | 9.721 -> 9.845 | (-0.25, +0.58) | 8.034 -> 8.273 | (+0.08, +0.42) |
+| 3 | 11.584 -> 11.480 | (-0.33, +0.02) | 10.439 -> 10.948 | (+0.29, +0.78) |
+
+Smoke-day RMSE (HMS smoke over the site yesterday), dev: 6.33 / 11.04 / 13.83 / 16.71 ->
+6.31 / 11.15 / 14.03 / 16.56; inner: 6.14 / 9.82 / 11.62 / 16.16 -> 6.57 / 10.08 / 12.17 /
+17.04. USG CSI, dev: 0.656 / 0.535 / 0.435 / 0.287 -> 0.670 / 0.522 / 0.447 / 0.301; inner:
+0.673 / 0.459 / 0.230 / 0.120 -> 0.664 / 0.456 / 0.230 / 0.120. 90% coverage 0.89-0.91 in
+all four runs.
+
+The hypothesis is not supported. On dev no lead changes significantly and days 1-2 move
+the wrong way; on the 2022 inner fold the model is worse at days 0, 2 and 3 with
+intervals above 0 and worse on smoke days at every lead. Upwind smoke on yesterday's map
+is mostly smoke that the neighboring monitors, HRRR and AQM already carry, and the few
+rows where it is new (smoke upwind, none at the site) are not enough for the network to
+learn from in two seasons. Not merged. Hidden-monitor run not made because the primary
+test failed.
+ACCEPTANCE: FAIL b16_upwind, inner_b16_upwind: no lead better on dev; inner fold worse at leads 0, 2 and 3 with the interval above 0.
+
+B-16 stays open. Four new-input tries (fire growth, partial forecast days, smoke-cover
+history, upwind smoke) now agree: smoke information from observations the model already
+draws on, reshaped as new inputs, does not help with two training seasons. The only
+input that has helped on both folds is an independent forecast (CAMS, B-15, day 3 only).

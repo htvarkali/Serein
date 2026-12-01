@@ -10,6 +10,7 @@ Column groups
   aqm_*_L{l}           NOAA AQM bias-corrected PM2.5, local-day mean/max
   hms_prev             yesterday's HMS smoke density at the point (0..3)
   frp_*                nearby fire radiative power in the last 24 h (FIRMS)
+  hms_up_near/far      yesterday's HMS smoke 50-100 / 200-300 km upwind (optional)
   lat, lon, doy_sin, doy_cos
 """
 
@@ -139,7 +140,8 @@ def _model_features(days, points, offsets, store: str, av: Availability) -> pd.D
 
 
 def build_table(study: Study, days: list[date], points: pd.DataFrame,
-                use_firms: bool = True, progress: bool = True) -> pd.DataFrame:
+                use_firms: bool = True, progress: bool = True,
+                hms_upwind: bool = False) -> pd.DataFrame:
     if not days:
         raise ValueError("feature table requires at least one issue date")
     # Issue days are calendar labels, so UTC conversion could change the day.
@@ -194,11 +196,17 @@ def build_table(study: Study, days: list[date], points: pd.DataFrame,
     for d in it:
         sub = pts
         dens = hms.density_at_points(av.hms_day(d), sub)
-        hms_cols.append(pd.DataFrame({"issue_date": d, "point_id": sub["point_id"], "hms_prev": dens}))
+        hms_day = pd.DataFrame({"issue_date": d, "point_id": sub["point_id"], "hms_prev": dens})
+        wind = tab[tab["issue_date"] == d].set_index("point_id").reindex(sub["point_id"])
+        u = wind.get("wind_now_u10", pd.Series(np.nan, index=wind.index)).to_numpy()
+        v = wind.get("wind_now_v10", pd.Series(np.nan, index=wind.index)).to_numpy()
+        if hms_upwind:
+            # Same map as hms_prev, sampled where the issue-time wind comes from.
+            up = hms.upwind_density(av.hms_day(d), sub, u, v)
+            for c in up.columns:
+                hms_day[c] = up[c].to_numpy()
+        hms_cols.append(hms_day)
         if len(fires):
-            wind = tab[tab["issue_date"] == d].set_index("point_id").reindex(sub["point_id"])
-            u = wind.get("wind_now_u10", pd.Series(np.nan, index=wind.index)).to_numpy()
-            v = wind.get("wind_now_v10", pd.Series(np.nan, index=wind.index)).to_numpy()
             ff = firms.fire_features(fires, sub, av.issue_time(d), av.firms_window_hours, u, v,
                                      acquisition_lag_hours=av.fire_lag_hours)
             ff["issue_date"], ff["point_id"] = d, sub["point_id"].to_numpy()

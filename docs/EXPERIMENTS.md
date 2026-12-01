@@ -760,3 +760,32 @@ be a day-3-only gain, which the primary criterion does not count; whether a seco
 day-3 improvement is worth a model change before the freeze is a team decision.
 Caveat in any case: CAMS was upgraded during 2021-2023 and again later (versions not
 checked here), so a test-season version change is possible, as with AQM.
+
+## 2026-12-01 B-16: smoke upwind of the monitor (`build-table --hms-upwind`)
+
+Task B-16 (smoke-transport features HRRR lacks). Hypothesis: the model sees yesterday's
+HMS smoke only at the monitor itself (`hms_prev`), and through the graph at the 10
+nearest monitors. Much Western smoke starts over forest and range land with no monitor,
+and the earlier B-16 tries all described the site's own past (FRP growth, smoke-cover
+history) or smoke already at monitors (fire monitors, GOES haze at sites). An observed
+plume that sits upwind, where nobody measures, is smoke on its way: the analyst-drawn
+HMS map sees it even where HRRR's own fire emissions or plume rise are wrong. Change:
+two inputs from the same HMS map as `hms_prev` (so no new availability question), the
+max density 0-3 at points upwind of the monitor along the HRRR 10 m wind at issue time
+(`wind_now_u10`, `wind_now_v10`, already an input): `hms_up_near` at 50 and 100 km,
+`hms_up_far` at 200 and 300 km, each on three rays (straight upwind and 30 degrees to
+either side); missing when the map is missing or the wind is not known. Expected: lower
+RMSE at leads 1-2, mostly on smoke days, little change at lead 0 (today's readings
+already show what has arrived). Risk: the 10 m wind at one hour is a rough guide to
+where smoke aloft comes from over the next 1-2 days, and the earlier input tries moved
+by 0.1-0.3 µg/m³ with the sign flipping between folds.
+
+Fixed before any run: one variant only, these two inputs. Tables `train_upwind`,
+`calibrate_upwind` (dev) and `train_y2021_upwind`, `calibrate_y2022_upwind` (inner
+fold), built with `--hms-upwind` and otherwise the same arguments as the provided
+tables; they must equal the provided tables in every other column, row for row. Runs
+`b16_upwind`, `inner_b16_upwind` against `base_20261201`, `inner_base_20261201` (today's
+code, provided tables), all with `--no-gbm --no-ablation`. The hidden-monitor runs
+(`b16_upwind_holdout` against `base_20261201_holdout`, `--holdout-sites 0.2 --no-gbm
+--no-ablation`) only if the primary test passes on both folds. Same acceptance rule as at
+the top.

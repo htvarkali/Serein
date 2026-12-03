@@ -760,3 +760,32 @@ be a day-3-only gain, which the primary criterion does not count; whether a seco
 day-3 improvement is worth a model change before the freeze is a team decision.
 Caveat in any case: CAMS was upgraded during 2021-2023 and again later (versions not
 checked here), so a test-season version change is possible, as with AQM.
+
+## 2026-12-03 B-16: drop the fire inputs (`backtest --drop frp_,fire_dist`)
+
+Task B-16, the "drop fire inputs to simplify" option, tested under the acceptance rule
+for the first time. The only evidence so far is the 2026-11-01 ablation (3 seeds, dev
+fold only, no intervals, code before the 6x smoke weight and the Nov 4-27 fixes):
+removing fires gave RMSE 4.64 / 8.19 / 9.85 / 11.52 (+4 / +4 / +1 / +2%). Option A of
+the D-4 freeze checklist quotes that 1-4% as the upper bound on the fire-timing
+question (detections used up to issue time with no posting delay), so the number also
+matters for D-4.
+
+Change: SmokeCast without its five fire inputs (`frp_50`, `frp_100`, `frp_250`,
+`frp_upwind_250`, `fire_dist_km`; `--drop frp_,fire_dist`, the same prefixes as
+`scripts/run_ablations.sh`). No code or table change. Hypothesis: on today's code (5
+seeds, smoke weight 6, HRRR-Smoke and AQM already built on the same satellite fire
+detections, HMS plume map and neighbors as inputs) the fire inputs add little. Expected:
+every lead within about 2% of the current model with intervals crossing 0 at leads 1-2,
+perhaps slightly worse at lead 0. An improvement is possible only if the five noisy
+inputs overfit two training seasons. If no lead is better, the rule says FAIL and
+nothing is merged; the numbers still give the team a current, two-fold bound for D-4
+item 1.
+
+Fixed before any run: baselines `base_20261203`, `inner_base_20261203` (today's code,
+provided tables `train`/`calibrate` and `train_y2021`/`calibrate_y2022`), new runs
+`b16_nofire`, `inner_b16_nofire` on the same tables, all with `--no-gbm --no-ablation`.
+Because the D-4 bound also concerns places without a sensor, the hidden-monitor pair
+(`base_20261203_holdout`, `b16_nofire_holdout`, `--holdout-sites 0.2 --no-gbm
+--no-ablation`) runs whatever the primary test shows. One variant only. Same
+acceptance rule as at the top.

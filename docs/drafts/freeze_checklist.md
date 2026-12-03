@@ -15,9 +15,10 @@ protocol section 3 with:
 > - Fire detections in the 24 h before issue time: NOAA HMS fire points (VIIRS and
 >   MODIS) from the archived daily file, or NASA FIRMS where a FIRMS cache exists. No
 >   posting delay is modeled: the backtest may see detections and analyst removals
->   that a live forecast at 18:30 UTC would not yet have. Removing all fire inputs
->   changed development RMSE by 1-4% (`docs/METHODS.md`), the upper bound on this
->   effect. The live test (section 7b) uses only what had posted.
+>   that a live forecast at 18:30 UTC would not yet have. Removing all five fire
+>   inputs raised RMSE by 0.7-3% on the 2023 development weeks and by 0.5-6% when
+>   trained on 2021 and scored on 2022 (`docs/EXPERIMENTS.md`, 2026-12-03), the upper
+>   bound on this effect. The live test (section 7b) uses only what had posted.
 
 Change-log row:
 

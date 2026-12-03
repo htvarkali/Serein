@@ -789,3 +789,45 @@ Because the D-4 bound also concerns places without a sensor, the hidden-monitor 
 (`base_20261203_holdout`, `b16_nofire_holdout`, `--holdout-sites 0.2 --no-gbm
 --no-ablation`) runs whatever the primary test shows. One variant only. Same
 acceptance rule as at the top.
+
+Checks. `base_20261203` and `inner_base_20261203` reproduce `base_20261201` and
+`inner_base_20261201` exactly (every SmokeCast column, all 32,725 rows). The log of
+every `b16_nofire` run says `ablation: dropped input groups ['frp_', 'fire_dist']`. The
+hidden-monitor rows were rebuilt from the saved `node_ids` with the backtest's own draw
+(seed 1234, 85 of 425 monitors); their RMSE equals the run's `unseen_sites` row exactly
+(6.993 / 8.528 / 10.048 / 11.522, the same as `dev_holdout_prepfix` on 2026-11-27). Runs
+on code d769357.
+
+Result (RMSE current -> without fire inputs; 95% day-bootstrap interval of new - current;
+hidden monitors: paired on the 85 hidden monitors only):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval | Hidden RMSE | Hidden interval |
+|---|---|---|---|---|---|---|
+| 0 | 4.362 -> 4.410 | (-0.10, +0.24) | 4.040 -> 4.300 | (-0.01, +0.50) | 6.993 -> 7.113 | (+0.01, +0.21) |
+| 1 | 7.776 -> 8.020 | (-0.27, +0.80) | 6.463 -> 6.691 | (+0.04, +0.40) | 8.528 -> 8.748 | (-0.06, +0.50) |
+| 2 | 9.721 -> 9.868 | (-0.21, +0.61) | 8.034 -> 8.075 | (-0.09, +0.18) | 10.048 -> 10.267 | (-0.09, +0.47) |
+| 3 | 11.584 -> 11.669 | (-0.31, +0.48) | 10.439 -> 10.636 | (+0.03, +0.37) | 11.522 -> 11.520 | (-0.33, +0.32) |
+
+Smoke-day RMSE, dev: 6.33 / 11.04 / 13.83 / 16.71 -> 6.38 / 11.39 / 14.05 / 16.88; inner:
+6.14 / 9.82 / 11.62 / 16.16 -> 6.51 / 10.19 / 11.72 / 16.51. USG CSI, dev: 0.656 /
+0.535 / 0.435 / 0.287 -> 0.665 / 0.500 / 0.444 / 0.276; inner: 0.673 / 0.459 / 0.230 /
+0.120 -> 0.691 / 0.419 / 0.243 / 0.120. 90% coverage 0.89-0.91 in the four dev and inner
+runs; at hidden monitors 0.88-0.92 with and without fires.
+
+The hypothesis is half right. The fire inputs are small, as expected, but they are not
+removable: without them RMSE is higher at 11 of the 12 lead-fold cells (hidden monitors
+at day 3 unchanged), by 0.7-3% on dev, 0.5-6% on the inner fold and 0-3% at hidden
+monitors, and the inner fold (days 1 and 3) and hidden monitors (day 0) are worse with
+intervals above 0. Day-1 USG CSI drops on both folds (0.535 -> 0.500, 0.459 -> 0.419).
+This agrees in sign and size with the 2026-11-01 ablation (+1-4%) on today's code,
+with intervals, on two folds. No model change; the fire inputs stay.
+ACCEPTANCE: FAIL b16_nofire, inner_b16_nofire, b16_nofire_holdout: no lead better; inner leads 1 and 3 and hidden lead 0 worse with the interval above 0.
+
+For D-4 item 1 (fire detections used up to issue time with no posting delay): removing
+every fire input costs at most about 3% on dev, 6% on the inner fold and 3% at hidden
+monitors, so whatever the backtest gains from seeing detections a little early is
+smaller than that. The freeze checklist's option A sentence now quotes these numbers
+instead of the 2026-11-01 ablation. Measured with the 2026-11-30 three-hour-delay runs
+(branch `conrad/d4-fire-lag`, not yet on main), the timing effect itself moved RMSE by
+up to about 0.3 µg/m³ either way (day 3: dev 11.58 -> 11.35, inner
+10.44 -> 10.71).

@@ -760,3 +760,79 @@ be a day-3-only gain, which the primary criterion does not count; whether a seco
 day-3 improvement is worth a model change before the freeze is a team decision.
 Caveat in any case: CAMS was upgraded during 2021-2023 and again later (versions not
 checked here), so a test-season version change is possible, as with AQM.
+
+## 2026-12-04 B-15: CAMS inputs for a separate day 2-3 network (`--train-leads 2,3` on the CAMS tables)
+
+Task B-15. The open question left by the 2026-11-28 CAMS record ("Not tried, for the team
+to weigh"). Two earlier results are combined here. CAMS (ECMWF's independent forecast,
+which runs to 4 days) is the only new input that improved day 3 on both folds, and on the
+2022 inner fold it also improved day 2 (8.03 -> 7.68, interval below 0); but in the shared
+network it moved the 2023 dev days 0-2 the wrong way. The separate day 2-3 network of
+2026-11-27 (`--train-leads 2,3`) keeps days 0-1 exactly as now, by construction.
+
+Hypothesis: giving the CAMS inputs only to a network trained for days 2-3 keeps the CAMS
+gain at days 2-3 while days 0-1 cannot drift. Expected: day 3 better on both folds (as in
+both CAMS variants), day 2 better on the inner fold and about unchanged on dev; days 0-1
+identical. Honest prior: the primary test needs dev lead 1 or 2 better with its interval
+below 0, and neither CAMS in the shared network (dev lead 2 +0.23) nor the separate network
+alone (dev lead 2 +0.13) moved dev day 2 the right way, so a pass is unlikely; the run is
+still worth making because it answers the question the team was asked to weigh.
+
+Fixed before any run (one variant only):
+
+- Code: today's main plus the `--train-leads` option from branch `conrad/b15-late-net`
+  (cdb22ea, unchanged) and `cams_` added to the log-scaled input prefixes, as on branch
+  `conrad/b15-cams` (5a2a739). Neither changes a run that uses the provided tables
+  without `--train-leads`.
+- Tables: the CAMS tables built on 2026-11-28 with `build-table --cams` (code 5a2a739):
+  `train_cams`, `calibrate_cams` (dev) and `train_y2021_cams`, `calibrate_y2022_cams`
+  (inner fold). They equal the provided tables in every column except the 8 CAMS inputs
+  (checked on 2026-11-28; the row and column check is repeated today).
+- Baselines `base_20261204`, `inner_base_20261204` (today's code, provided tables); they
+  must reproduce `base_20261203` and `inner_base_20261203` exactly.
+- Variant runs `b15_latecams`, `inner_b15_latecams`: `--train-leads 2,3` on the CAMS
+  tables, all 8 CAMS inputs. All runs `--no-gbm --no-ablation`, seeds 0-4.
+- Combined forecast: leads 0-1 from the baseline, leads 2-3 from the variant run, as in
+  the 2026-11-27 record (conformal offsets, warning cut-offs and probabilities are all
+  fitted per lead, so this equals one run that trains both networks).
+- Hidden-monitor runs (`base_20261204_holdout`, `b15_latecams_holdout`, `--holdout-sites
+  0.2 --no-gbm --no-ablation`, the latter with `--train-leads 2,3`) only if the primary
+  test passes on both folds. Same acceptance rule as at the top.
+
+Checks. `base_20261204` and `inner_base_20261204` reproduce `base_20261203` and
+`inner_base_20261203` exactly (every SmokeCast column, all 32,725 rows). The four CAMS
+tables equal the provided ones in every other column and row; the 8 CAMS inputs have no
+missing values. Both variant runs (code dfa00b2) log `loss and early stopping use leads
+[2, 3] only` and 73 inputs (65 + 8). Leads 0-1 of the combined forecast are the baseline's,
+so their difference is exactly 0 and their coverage, CSI and smoke-day RMSE are unchanged.
+
+Result (combined forecast vs. current; RMSE new - current with the 95% day-bootstrap
+interval, 1000 resamples; leads 0-1 identical):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 2 | 9.721 -> 9.702 | (-0.34, +0.33) | 8.034 -> 7.891 | (-0.34, +0.05) |
+| 3 | 11.584 -> 11.023 | (-1.09, +0.16) | 10.439 -> 9.710 | (-1.11, -0.34) |
+
+Smoke-day RMSE (HMS smoke over the site yesterday), dev 13.83 / 16.71 -> 13.78 / 15.79,
+inner 11.62 / 16.16 -> 11.35 / 15.02 at leads 2 / 3. USG CSI of the point forecast's
+category (`smokecast` row of `metrics.csv`), dev 0.435 / 0.287 -> 0.457 / 0.325, inner
+0.230 / 0.120 -> 0.260 / 0.147. 90% coverage at leads 2-3: dev 0.901 / 0.909 -> 0.894 /
+0.902, inner 0.896 / 0.893 -> 0.902 / 0.897.
+
+The hypothesis held in direction but the primary test fails. This is the best CAMS
+result so far and the first B-15 try that moves day 2 the right way on both folds
+with days 0-1 untouched, but neither day-2 interval lies below 0 (dev -0.02, inner -0.14).
+Day 3 improves by 5% (dev) and 7% (inner), with the inner interval below 0, and smoke-day
+RMSE and CSI improve at days 2-3 on both folds. Compared with CAMS in the shared network
+(dev lead 2 9.95, lead 3 11.19), isolating it removes the dev day 0-2 harm and gives a
+larger day 3 gain. Not merged. Hidden-monitor runs not made (primary test failed, as fixed
+above). The run code is kept on branch `conrad/b15-late-cams-code` (dfa00b2).
+ACCEPTANCE: FAIL b15_latecams, inner_b15_latecams: no lead 1-2 better with its interval below 0 (lead 2 -0.02 and -0.14, intervals straddle 0).
+
+For the team (a decision, not made here): under the pre-registered rule this cannot
+enter the frozen model. If the team values a day-3 gain that repeats on both folds, this
+is the strongest candidate on record, but adopting it would need (1) a protocol decision
+before Dec 17 that a day-3 gain counts, (2) the CAMS download and `build-table --cams`
+merged, also for the live forecast, and (3) a check of CAMS upgrades between the training
+and test seasons (not checked here), the same risk as the AQM v7 change.

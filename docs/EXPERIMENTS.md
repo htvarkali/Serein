@@ -792,3 +792,35 @@ Fixed before any run (one variant only, K = 4, the value in the scale suite):
 - Hidden-monitor pair (`base_20261205_holdout`, `b15_hist4_holdout`, `--holdout-sites
   0.2 --no-gbm --no-ablation`) only if the primary test passes on both folds. Same
   acceptance rule as at the top.
+
+Checks. `base_20261205` and `inner_base_20261205` reproduce `base_20261204` and
+`inner_base_20261204` exactly (every SmokeCast column, all 32,725 rows). All four runs
+used code ceba194 (today's main plus the `test_run_settings` import fix; the
+pre-registration commit after it changed only docs). Both variant runs log `history: each
+sensor reads its last 4 days of inputs` and the same 65 inputs as the baseline.
+
+Result (RMSE current -> new, 95% day-bootstrap interval of new - current, 1000 resamples):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 0 | 4.362 -> 4.395 | (-0.11, +0.20) | 4.040 -> 4.448 | (+0.10, +0.69) |
+| 1 | 7.776 -> 8.209 | (-0.15, +1.20) | 6.463 -> 6.712 | (+0.07, +0.42) |
+| 2 | 9.721 -> 10.036 | (-0.39, +0.96) | 8.034 -> 8.088 | (-0.17, +0.30) |
+| 3 | 11.584 -> 11.857 | (-0.39, +0.86) | 10.439 -> 10.388 | (-0.28, +0.18) |
+
+Smoke-day RMSE (HMS smoke over the site yesterday): dev 6.33 / 11.04 / 13.83 / 16.71 ->
+6.37 / 11.77 / 14.38 / 17.22; inner 6.14 / 9.82 / 11.62 / 16.16 -> 6.87 / 10.23 / 11.69
+/ 16.07. USG CSI: dev 0.656 / 0.535 / 0.435 / 0.287 -> 0.695 / 0.527 / 0.364 / 0.252;
+inner 0.673 / 0.459 / 0.230 / 0.120 -> 0.681 / 0.440 / 0.220 / 0.113. 90% coverage
+0.89-0.91 in all four runs.
+
+The hypothesis is not supported. The memory makes dev worse at every lead (intervals
+straddle 0) and the 2022 inner fold worse at days 0 and 1 with intervals above 0; only
+inner day 3 moves the right way, by 0.05, well inside its interval. Day-2 warnings get
+worse on dev (CSI 0.435 -> 0.364). The same pattern as the hand-made past-day inputs
+(FRP growth, HMS cover history): the information about the last few days is already in
+today's inputs (yesterday's mean, the morning readings, NOAA's runs), and the extra
+recurrent layer mostly adds variance on two training seasons. Hidden-monitor runs not
+made (primary test failed, as fixed above). No code to keep: `--history` stays in main
+at its default of 1, unchanged.
+ACCEPTANCE: FAIL b15_hist4, inner_b15_hist4: no lead better; inner leads 0-1 worse with intervals above 0.

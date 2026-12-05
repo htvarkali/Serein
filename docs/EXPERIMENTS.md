@@ -760,3 +760,35 @@ be a day-3-only gain, which the primary criterion does not count; whether a seco
 day-3 improvement is worth a model change before the freeze is a team decision.
 Caveat in any case: CAMS was upgraded during 2021-2023 and again later (versions not
 checked here), so a test-season version change is possible, as with AQM.
+
+## 2026-12-05 B-15: a memory of the past 3 days (`backtest --history 4`)
+
+Task B-15. The `--history` option has been in the code since 2026-11-08 (B-18 in
+`scripts/run_scale_suite.sh`: each sensor first reads its inputs of the last K days
+with a small recurrent layer, a GRU, before message passing; masked and hidden sensors
+have their past readings hidden too). It was never scored under the acceptance rule
+and no result is written down anywhere, so this is its first recorded test.
+
+Hypothesis: today the network sees one day of inputs. The day 2-3 misses are where the
+forecast needs to know whether smoke is building or clearing: three days of rising
+readings, AQM running high all week, or fires growing. Earlier tries added that kind of
+information as hand-made summaries (FRP growth, HMS cover 2-3 days back) and failed; a
+memory lets the network learn its own summary of the same past inputs. Expected: lower
+RMSE at leads 2-3 (perhaps 1), mostly on smoke days; little change at lead 0. Honest
+prior: the hand-made versions did not repeat on the 2022 fold, so a pass is unlikely,
+but the option is already built and costs nothing to answer.
+
+Fixed before any run (one variant only, K = 4, the value in the scale suite):
+
+- Code: today's main (no model code changes; the run only adds `--history 4`). Past
+  days are inputs only, never targets, and come from both loaded seasons; the first
+  days of each season have no past days and see them as missing.
+- Tables: the provided ones (`train`, `calibrate` for dev; `train_y2021`,
+  `calibrate_y2022` for the inner fold).
+- Baselines `base_20261205`, `inner_base_20261205` (today's code); they must reproduce
+  `base_20261204` and `inner_base_20261204` exactly.
+- Variant runs `b15_hist4`, `inner_b15_hist4`. All runs `--no-gbm --no-ablation`,
+  seeds 0-4, all other settings default.
+- Hidden-monitor pair (`base_20261205_holdout`, `b15_hist4_holdout`, `--holdout-sites
+  0.2 --no-gbm --no-ablation`) only if the primary test passes on both folds. Same
+  acceptance rule as at the top.

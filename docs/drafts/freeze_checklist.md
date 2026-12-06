@@ -15,16 +15,28 @@ protocol section 3 with:
 > - Fire detections in the 24 h before issue time: NOAA HMS fire points (VIIRS and
 >   MODIS) from the archived daily file, or NASA FIRMS where a FIRMS cache exists. No
 >   posting delay is modeled: the backtest may see detections and analyst removals
->   that a live forecast at 18:30 UTC would not yet have. Removing all fire inputs
->   changed development RMSE by 1-4% (`docs/METHODS.md`), the upper bound on this
->   effect. The live test (section 7b) uses only what had posted.
+>   that a live forecast at 18:30 UTC would not yet have. Removing all five fire
+>   inputs raised RMSE by 0.7-3% on the 2023 development weeks and by 0.5-6% when
+>   trained on 2021 and scored on 2022 (`docs/EXPERIMENTS.md`, 2026-12-03), the upper
+>   bound on this effect. The live test (section 7b) uses only what had posted.
 
 Change-log row:
 
 > | [date] | Section 3: fire-detection source and timing stated as the code runs them (no model settings changed) | Code review 2026-11-27, item 1. The section said FIRMS; the default is HMS fire points. No posting delay is modeled; the fire ablation bounds the effect |
 
 **Option B: add a 3-hour posting delay.** Needs a rebuild and a development rerun
-before the freeze (about a day of computer time on the data machine).
+before the freeze (about 25 minutes of computer time: four table builds and three
+backtests, measured 2026-11-30).
+
+Measured 2026-11-30 (`docs/EXPERIMENTS.md`, runs `firelag3`, `inner_firelag3`,
+`firelag3_holdout`, scratch config only): only the five fire inputs change. Dev RMSE
+4.36 / 7.78 / 9.72 / 11.58 -> 4.50 / 7.90 / 9.59 / 11.35; inner fold 4.04 / 6.46 /
+8.03 / 10.44 -> 4.04 / 6.48 / 8.06 / 10.71; hidden monitors 6.99 / 8.53 / 10.05 / 11.52
+-> 6.94 / 8.47 / 10.01 / 11.33; coverage 0.89-0.91. No lead moves the same way on both
+folds (day 3: dev better, inner worse, both intervals clear of 0), the same pattern as
+other small input changes. So the missing delay does not make the development results
+look better than a live forecast would be, and option B would move the headline dev
+numbers by up to about 0.2 µg/m³ either way.
 
 1. In `configs/west_us.yaml` set `fire_lag_hours: 3`.
 2. Rebuild the tables (`uv run serein build-table --split train` and `--split calibrate`).

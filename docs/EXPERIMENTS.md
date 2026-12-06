@@ -761,6 +761,287 @@ day-3 improvement is worth a model change before the freeze is a team decision.
 Caveat in any case: CAMS was upgraded during 2021-2023 and again later (versions not
 checked here), so a test-season version change is possible, as with AQM.
 
+## 2026-11-30 D-4: a 3-hour posting delay on fire detections (`fire_lag_hours: 3`)
+
+Task D-4 preparation (freeze checklist item 1, code review 2026-11-27 item 1). Not a
+model improvement and not judged by the acceptance rule: it measures option B of the
+checklist so the team can choose between option A (state in section 3 that no posting
+delay is modeled) and option B (model a 3-hour delay) with numbers in hand. Nothing
+in `configs/` changes on this branch; the delay is set only in a scratch copy of the
+config used to build the tables.
+
+Hypothesis: the effect is small. The fire inputs move development RMSE by 1-4% when
+removed entirely (`docs/METHODS.md`). A 3-hour delay removes only detections made
+from 15:30 to 18:30 UTC on the issue day (mostly the morning Terra MODIS and some
+VIIRS passes over the West), and the window still covers the 21 hours before. Expected:
+dev and inner-fold RMSE change by less than 0.1 µg/m³ at every lead with day-bootstrap
+intervals that include 0; coverage stays within 0.88-0.92; hidden-monitor RMSE about
+unchanged.
+
+Fixed before any run: tables `train_firelag3`, `calibrate_firelag3` (dev) and
+`train_y2021_firelag3`, `calibrate_y2022_firelag3` (inner fold), built with the same
+arguments as the provided tables and `fire_lag_hours: 3`; they must equal the provided
+tables in every column except the fire inputs. Runs `firelag3`, `inner_firelag3` against
+`base_20261130`, `inner_base_20261130` (today's code, provided tables), all with
+`--no-gbm --no-ablation`; hidden-monitor runs `firelag3_holdout` against
+`base_20261130_holdout` (`--holdout-sites 0.2 --no-gbm --no-ablation`). All are reported
+whatever they show.
+
+Checks. The four rebuilt tables have the same rows and columns as the provided ones;
+only the five fire inputs differ (`frp_50`, `frp_100`, `frp_250`, `frp_upwind_250`,
+`fire_dist_km`; for example `frp_250` on 41% of training rows, with almost the same
+season mean, because the 24-hour window now runs from 27 h to 3 h before issue and
+gains the detections at its start that it loses at its end). Baselines `base_20261130`
+and `inner_base_20261130` reproduce `base_20261129` and `inner_base_20261129` exactly
+at every lead; `base_20261130_holdout` reproduces the 2026-11-27 hidden-monitor numbers
+(6.99 / 8.53 / 10.05 / 11.52). All runs on committed code 4fac219.
+
+Result (RMSE current -> 3-hour delay, 95% day-bootstrap interval of the difference):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval | Hidden monitors (dev) |
+|---|---|---|---|---|---|
+| 0 | 4.362 -> 4.500 | (-0.04, +0.29) | 4.040 -> 4.038 | (-0.08, +0.06) | 6.99 -> 6.94 |
+| 1 | 7.776 -> 7.895 | (-0.05, +0.30) | 6.463 -> 6.478 | (-0.03, +0.05) | 8.53 -> 8.47 |
+| 2 | 9.721 -> 9.589 | (-0.33, +0.04) | 8.034 -> 8.060 | (-0.03, +0.08) | 10.05 -> 10.01 |
+| 3 | 11.584 -> 11.353 | (-0.42, -0.09) | 10.439 -> 10.713 | (+0.16, +0.40) | 11.52 -> 11.33 |
+
+Smoke-day RMSE, dev: 6.33 / 11.04 / 13.83 / 16.71 -> 6.55 / 11.23 / 13.63 / 16.36;
+inner: 6.14 / 9.82 / 11.62 / 16.16 -> 6.12 / 9.84 / 11.71 / 16.64. USG CSI dev
+0.656 / 0.535 / 0.435 / 0.287 -> 0.665 / 0.537 / 0.462 / 0.322; inner 0.673 / 0.459 /
+0.230 / 0.120 -> 0.679 / 0.467 / 0.228 / 0.112. 90% coverage 0.89-0.91 in every run.
+
+The hypothesis held only in part. No lead moves the same way on both folds: at day 3
+the delay is better on dev (interval below 0) and worse on the inner fold (interval
+above 0), and days 0-1 are slightly worse on dev with intervals that include 0. The
+changes (up to 0.27 µg/m³) are larger than expected, but they are the size of the
+shifts other small input changes produced in this record (for example the GOES and
+fire-monitor tries), which also flipped sign between folds. So a 3-hour delay changes
+which network training finds, not how much the fire inputs can tell it: there is no
+evidence that the missing posting delay makes the development results look better
+than a live forecast would be. For the D-4 decision: option B costs about 25 minutes
+of computer time here (four table builds, three backtests), not a day, and changes the
+headline dev numbers by at most about 0.2 µg/m³ in either direction; option A needs no
+rerun. Which one to take is still the team's decision; `configs/west_us.yaml` is
+unchanged.
+ACCEPTANCE: not a model change (measurement for the D-4 fire-detection decision; no configs or model code changed).
+
+## 2026-12-01 B-16: smoke upwind of the monitor (`build-table --hms-upwind`)
+
+Task B-16 (smoke-transport features HRRR lacks). Hypothesis: the model sees yesterday's
+HMS smoke only at the monitor itself (`hms_prev`), and through the graph at the 10
+nearest monitors. Much Western smoke starts over forest and range land with no monitor,
+and the earlier B-16 tries all described the site's own past (FRP growth, smoke-cover
+history) or smoke already at monitors (fire monitors, GOES haze at sites). An observed
+plume that sits upwind, where nobody measures, is smoke on its way: the analyst-drawn
+HMS map sees it even where HRRR's own fire emissions or plume rise are wrong. Change:
+two inputs from the same HMS map as `hms_prev` (so no new availability question), the
+max density 0-3 at points upwind of the monitor along the HRRR 10 m wind at issue time
+(`wind_now_u10`, `wind_now_v10`, already an input): `hms_up_near` at 50 and 100 km,
+`hms_up_far` at 200 and 300 km, each on three rays (straight upwind and 30 degrees to
+either side); missing when the map is missing or the wind is not known. Expected: lower
+RMSE at leads 1-2, mostly on smoke days, little change at lead 0 (today's readings
+already show what has arrived). Risk: the 10 m wind at one hour is a rough guide to
+where smoke aloft comes from over the next 1-2 days, and the earlier input tries moved
+by 0.1-0.3 µg/m³ with the sign flipping between folds.
+
+Fixed before any run: one variant only, these two inputs. Tables `train_upwind`,
+`calibrate_upwind` (dev) and `train_y2021_upwind`, `calibrate_y2022_upwind` (inner
+fold), built with `--hms-upwind` and otherwise the same arguments as the provided
+tables; they must equal the provided tables in every other column, row for row. Runs
+`b16_upwind`, `inner_b16_upwind` against `base_20261201`, `inner_base_20261201` (today's
+code, provided tables), all with `--no-gbm --no-ablation`. The hidden-monitor runs
+(`b16_upwind_holdout` against `base_20261201_holdout`, `--holdout-sites 0.2 --no-gbm
+--no-ablation`) only if the primary test passes on both folds. Same acceptance rule as at
+the top.
+
+Checks. `base_20261201` and `inner_base_20261201` reproduce `base_20261130` and
+`inner_base_20261130` exactly (every SmokeCast column, all 32,725 rows). The four new
+tables equal the provided ones in every existing column and row; only `hms_up_near` and
+`hms_up_far` are added, missing on 0.65% of rows. Upwind smoke (near ring) is present on
+44% of training rows (HMS smoke at the site: 40%). On training rows with no smoke at the
+site yesterday, the next-day mean PM2.5 rises with upwind density (6.3 / 7.9 / 9.3 / 12.6
+µg/m³ for near-ring density 0-3), but only about 4,400 of those 77,000 rows have upwind
+smoke, and over all rows the new inputs track the target about as `hms_prev` does
+(Spearman with the day-1 mean 0.35 near, 0.34 far, 0.34 `hms_prev`). Variant runs on
+code 603589d (kept on branch `conrad/b16-upwind-smoke-code`).
+
+Result, dev (`b16_upwind` vs. `base_20261201`) and inner fold (`inner_b16_upwind` vs.
+`inner_base_20261201`); RMSE new - current with the 95% day-bootstrap interval:
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 0 | 4.362 -> 4.356 | (-0.17, +0.17) | 4.040 -> 4.280 | (+0.03, +0.44) |
+| 1 | 7.776 -> 7.842 | (-0.06, +0.17) | 6.463 -> 6.604 | (-0.05, +0.37) |
+| 2 | 9.721 -> 9.845 | (-0.25, +0.58) | 8.034 -> 8.273 | (+0.08, +0.42) |
+| 3 | 11.584 -> 11.480 | (-0.33, +0.02) | 10.439 -> 10.948 | (+0.29, +0.78) |
+
+Smoke-day RMSE (HMS smoke over the site yesterday), dev: 6.33 / 11.04 / 13.83 / 16.71 ->
+6.31 / 11.15 / 14.03 / 16.56; inner: 6.14 / 9.82 / 11.62 / 16.16 -> 6.57 / 10.08 / 12.17 /
+17.04. USG CSI, dev: 0.656 / 0.535 / 0.435 / 0.287 -> 0.670 / 0.522 / 0.447 / 0.301; inner:
+0.673 / 0.459 / 0.230 / 0.120 -> 0.664 / 0.456 / 0.230 / 0.120. 90% coverage 0.89-0.91 in
+all four runs.
+
+The hypothesis is not supported. On dev no lead changes significantly and days 1-2 move
+the wrong way; on the 2022 inner fold the model is worse at days 0, 2 and 3 with
+intervals above 0 and worse on smoke days at every lead. Upwind smoke on yesterday's map
+is mostly smoke that the neighboring monitors, HRRR and AQM already carry, and the few
+rows where it is new (smoke upwind, none at the site) are not enough for the network to
+learn from in two seasons. Not merged. Hidden-monitor run not made because the primary
+test failed.
+ACCEPTANCE: FAIL b16_upwind, inner_b16_upwind: no lead better on dev; inner fold worse at leads 0, 2 and 3 with the interval above 0.
+
+B-16 stays open. Four new-input tries (fire growth, partial forecast days, smoke-cover
+history, upwind smoke) now agree: smoke information from observations the model already
+draws on, reshaped as new inputs, does not help with two training seasons. The only
+input that has helped on both folds is an independent forecast (CAMS, B-15, day 3 only).
+
+## 2026-12-03 B-16: drop the fire inputs (`backtest --drop frp_,fire_dist`)
+
+Task B-16, the "drop fire inputs to simplify" option, tested under the acceptance rule
+for the first time. The only evidence so far is the 2026-11-01 ablation (3 seeds, dev
+fold only, no intervals, code before the 6x smoke weight and the Nov 4-27 fixes):
+removing fires gave RMSE 4.64 / 8.19 / 9.85 / 11.52 (+4 / +4 / +1 / +2%). Option A of
+the D-4 freeze checklist quotes that 1-4% as the upper bound on the fire-timing
+question (detections used up to issue time with no posting delay), so the number also
+matters for D-4.
+
+Change: SmokeCast without its five fire inputs (`frp_50`, `frp_100`, `frp_250`,
+`frp_upwind_250`, `fire_dist_km`; `--drop frp_,fire_dist`, the same prefixes as
+`scripts/run_ablations.sh`). No code or table change. Hypothesis: on today's code (5
+seeds, smoke weight 6, HRRR-Smoke and AQM already built on the same satellite fire
+detections, HMS plume map and neighbors as inputs) the fire inputs add little. Expected:
+every lead within about 2% of the current model with intervals crossing 0 at leads 1-2,
+perhaps slightly worse at lead 0. An improvement is possible only if the five noisy
+inputs overfit two training seasons. If no lead is better, the rule says FAIL and
+nothing is merged; the numbers still give the team a current, two-fold bound for D-4
+item 1.
+
+Fixed before any run: baselines `base_20261203`, `inner_base_20261203` (today's code,
+provided tables `train`/`calibrate` and `train_y2021`/`calibrate_y2022`), new runs
+`b16_nofire`, `inner_b16_nofire` on the same tables, all with `--no-gbm --no-ablation`.
+Because the D-4 bound also concerns places without a sensor, the hidden-monitor pair
+(`base_20261203_holdout`, `b16_nofire_holdout`, `--holdout-sites 0.2 --no-gbm
+--no-ablation`) runs whatever the primary test shows. One variant only. Same
+acceptance rule as at the top.
+
+Checks. `base_20261203` and `inner_base_20261203` reproduce `base_20261201` and
+`inner_base_20261201` exactly (every SmokeCast column, all 32,725 rows). The log of
+every `b16_nofire` run says `ablation: dropped input groups ['frp_', 'fire_dist']`. The
+hidden-monitor rows were rebuilt from the saved `node_ids` with the backtest's own draw
+(seed 1234, 85 of 425 monitors); their RMSE equals the run's `unseen_sites` row exactly
+(6.993 / 8.528 / 10.048 / 11.522, the same as `dev_holdout_prepfix` on 2026-11-27). Runs
+on code d769357.
+
+Result (RMSE current -> without fire inputs; 95% day-bootstrap interval of new - current;
+hidden monitors: paired on the 85 hidden monitors only):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval | Hidden RMSE | Hidden interval |
+|---|---|---|---|---|---|---|
+| 0 | 4.362 -> 4.410 | (-0.10, +0.24) | 4.040 -> 4.300 | (-0.01, +0.50) | 6.993 -> 7.113 | (+0.01, +0.21) |
+| 1 | 7.776 -> 8.020 | (-0.27, +0.80) | 6.463 -> 6.691 | (+0.04, +0.40) | 8.528 -> 8.748 | (-0.06, +0.50) |
+| 2 | 9.721 -> 9.868 | (-0.21, +0.61) | 8.034 -> 8.075 | (-0.09, +0.18) | 10.048 -> 10.267 | (-0.09, +0.47) |
+| 3 | 11.584 -> 11.669 | (-0.31, +0.48) | 10.439 -> 10.636 | (+0.03, +0.37) | 11.522 -> 11.520 | (-0.33, +0.32) |
+
+Smoke-day RMSE, dev: 6.33 / 11.04 / 13.83 / 16.71 -> 6.38 / 11.39 / 14.05 / 16.88; inner:
+6.14 / 9.82 / 11.62 / 16.16 -> 6.51 / 10.19 / 11.72 / 16.51. USG CSI, dev: 0.656 /
+0.535 / 0.435 / 0.287 -> 0.665 / 0.500 / 0.444 / 0.276; inner: 0.673 / 0.459 / 0.230 /
+0.120 -> 0.691 / 0.419 / 0.243 / 0.120. 90% coverage 0.89-0.91 in the four dev and inner
+runs; at hidden monitors 0.88-0.92 with and without fires.
+
+The hypothesis is half right. The fire inputs are small, as expected, but they are not
+removable: without them RMSE is higher at 11 of the 12 lead-fold cells (hidden monitors
+at day 3 unchanged), by 0.7-3% on dev, 0.5-6% on the inner fold and 0-3% at hidden
+monitors, and the inner fold (days 1 and 3) and hidden monitors (day 0) are worse with
+intervals above 0. Day-1 USG CSI drops on both folds (0.535 -> 0.500, 0.459 -> 0.419).
+This agrees in sign and size with the 2026-11-01 ablation (+1-4%) on today's code,
+with intervals, on two folds. No model change; the fire inputs stay.
+ACCEPTANCE: FAIL b16_nofire, inner_b16_nofire, b16_nofire_holdout: no lead better; inner leads 1 and 3 and hidden lead 0 worse with the interval above 0.
+
+For D-4 item 1 (fire detections used up to issue time with no posting delay): removing
+every fire input costs at most about 3% on dev, 6% on the inner fold and 3% at hidden
+monitors, so whatever the backtest gains from seeing detections a little early is
+smaller than that. The freeze checklist's option A sentence now quotes these numbers
+instead of the 2026-11-01 ablation. Measured with the 2026-11-30 three-hour-delay runs
+(recorded above), the timing effect itself moved RMSE by
+up to about 0.3 µg/m³ either way (day 3: dev 11.58 -> 11.35, inner
+10.44 -> 10.71).
+
+## 2026-12-04 B-15: CAMS inputs for a separate day 2-3 network (`--train-leads 2,3` on the CAMS tables)
+
+Task B-15. The open question left by the 2026-11-28 CAMS record ("Not tried, for the team
+to weigh"). Two earlier results are combined here. CAMS (ECMWF's independent forecast,
+which runs to 4 days) is the only new input that improved day 3 on both folds, and on the
+2022 inner fold it also improved day 2 (8.03 -> 7.68, interval below 0); but in the shared
+network it moved the 2023 dev days 0-2 the wrong way. The separate day 2-3 network of
+2026-11-27 (`--train-leads 2,3`) keeps days 0-1 exactly as now, by construction.
+
+Hypothesis: giving the CAMS inputs only to a network trained for days 2-3 keeps the CAMS
+gain at days 2-3 while days 0-1 cannot drift. Expected: day 3 better on both folds (as in
+both CAMS variants), day 2 better on the inner fold and about unchanged on dev; days 0-1
+identical. Honest prior: the primary test needs dev lead 1 or 2 better with its interval
+below 0, and neither CAMS in the shared network (dev lead 2 +0.23) nor the separate network
+alone (dev lead 2 +0.13) moved dev day 2 the right way, so a pass is unlikely; the run is
+still worth making because it answers the question the team was asked to weigh.
+
+Fixed before any run (one variant only):
+
+- Code: today's main plus the `--train-leads` option from branch `conrad/b15-late-net`
+  (cdb22ea, unchanged) and `cams_` added to the log-scaled input prefixes, as on branch
+  `conrad/b15-cams` (5a2a739). Neither changes a run that uses the provided tables
+  without `--train-leads`.
+- Tables: the CAMS tables built on 2026-11-28 with `build-table --cams` (code 5a2a739):
+  `train_cams`, `calibrate_cams` (dev) and `train_y2021_cams`, `calibrate_y2022_cams`
+  (inner fold). They equal the provided tables in every column except the 8 CAMS inputs
+  (checked on 2026-11-28; the row and column check is repeated today).
+- Baselines `base_20261204`, `inner_base_20261204` (today's code, provided tables); they
+  must reproduce `base_20261203` and `inner_base_20261203` exactly.
+- Variant runs `b15_latecams`, `inner_b15_latecams`: `--train-leads 2,3` on the CAMS
+  tables, all 8 CAMS inputs. All runs `--no-gbm --no-ablation`, seeds 0-4.
+- Combined forecast: leads 0-1 from the baseline, leads 2-3 from the variant run, as in
+  the 2026-11-27 record (conformal offsets, warning cut-offs and probabilities are all
+  fitted per lead, so this equals one run that trains both networks).
+- Hidden-monitor runs (`base_20261204_holdout`, `b15_latecams_holdout`, `--holdout-sites
+  0.2 --no-gbm --no-ablation`, the latter with `--train-leads 2,3`) only if the primary
+  test passes on both folds. Same acceptance rule as at the top.
+
+Checks. `base_20261204` and `inner_base_20261204` reproduce `base_20261203` and
+`inner_base_20261203` exactly (every SmokeCast column, all 32,725 rows). The four CAMS
+tables equal the provided ones in every other column and row; the 8 CAMS inputs have no
+missing values. Both variant runs (code dfa00b2) log `loss and early stopping use leads
+[2, 3] only` and 73 inputs (65 + 8). Leads 0-1 of the combined forecast are the baseline's,
+so their difference is exactly 0 and their coverage, CSI and smoke-day RMSE are unchanged.
+
+Result (combined forecast vs. current; RMSE new - current with the 95% day-bootstrap
+interval, 1000 resamples; leads 0-1 identical):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 2 | 9.721 -> 9.702 | (-0.34, +0.33) | 8.034 -> 7.891 | (-0.34, +0.05) |
+| 3 | 11.584 -> 11.023 | (-1.09, +0.16) | 10.439 -> 9.710 | (-1.11, -0.34) |
+
+Smoke-day RMSE (HMS smoke over the site yesterday), dev 13.83 / 16.71 -> 13.78 / 15.79,
+inner 11.62 / 16.16 -> 11.35 / 15.02 at leads 2 / 3. USG CSI of the point forecast's
+category (`smokecast` row of `metrics.csv`), dev 0.435 / 0.287 -> 0.457 / 0.325, inner
+0.230 / 0.120 -> 0.260 / 0.147. 90% coverage at leads 2-3: dev 0.901 / 0.909 -> 0.894 /
+0.902, inner 0.896 / 0.893 -> 0.902 / 0.897.
+
+The hypothesis held in direction but the primary test fails. This is the best CAMS
+result so far and the first B-15 try that moves day 2 the right way on both folds
+with days 0-1 untouched, but neither day-2 interval lies below 0 (dev -0.02, inner -0.14).
+Day 3 improves by 5% (dev) and 7% (inner), with the inner interval below 0, and smoke-day
+RMSE and CSI improve at days 2-3 on both folds. Compared with CAMS in the shared network
+(dev lead 2 9.95, lead 3 11.19), isolating it removes the dev day 0-2 harm and gives a
+larger day 3 gain. Not merged. Hidden-monitor runs not made (primary test failed, as fixed
+above). The run code is kept on branch `conrad/b15-late-cams-code` (dfa00b2).
+ACCEPTANCE: FAIL b15_latecams, inner_b15_latecams: no lead 1-2 better with its interval below 0 (lead 2 -0.02 and -0.14, intervals straddle 0).
+
+For the team (a decision, not made here): under the pre-registered rule this cannot
+enter the frozen model. If the team values a day-3 gain that repeats on both folds, this
+is the strongest candidate on record, but adopting it would need (1) a protocol decision
+before Dec 17 that a day-3 gain counts, (2) the CAMS download and `build-table --cams`
+merged, also for the live forecast, and (3) a check of CAMS upgrades between the training
+and test seasons (not checked here), the same risk as the AQM v7 change.
+
 ## 2026-12-05 B-15: a memory of the past 3 days (`backtest --history 4`)
 
 Task B-15. The `--history` option has been in the code since 2026-11-08 (B-18 in
@@ -824,3 +1105,24 @@ recurrent layer mostly adds variance on two training seasons. Hidden-monitor run
 made (primary test failed, as fixed above). No code to keep: `--history` stays in main
 at its default of 1, unchanged.
 ACCEPTANCE: FAIL b15_hist4, inner_b15_hist4: no lead better; inner leads 0-1 worse with intervals above 0.
+
+## 2026-12-06 Records of 2026-11-30 to 2026-12-04 added to main (no new runs)
+
+The four records dated 2026-11-30 (D-4 fire posting delay), 2026-12-01 (B-16 upwind
+smoke), 2026-12-03 (B-16 without fire inputs) and 2026-12-04 (B-15 CAMS for a separate
+day 2-3 network) were written and committed on their own branches (`conrad/d4-fire-lag`,
+`conrad/b16-upwind-smoke`, `conrad/b16-drop-fires`, `conrad/b15-late-cams`) but never
+reached main, so main's record skipped from 2026-11-28 to 2026-12-05. They are copied
+here unchanged, in date order, except that the 2026-12-03 record now points to the
+2026-11-30 record above instead of to its branch. The freeze checklist gets both of
+their edits (option A quotes the 2026-12-03 numbers; option B gives the measured cost and
+effect of the 3-hour delay). No model code comes with them; the code for each try stays
+on the branch its record names.
+
+Check, made today from the saved run outputs in the development worktree (no run
+repeated): every RMSE, smoke-day RMSE, USG CSI and coverage number in the four tables
+equals the run's `metrics.csv`, and the hidden-monitor numbers equal its `unseen_sites`
+rows. The day-bootstrap intervals were recomputed with `scripts/compare_runs.py` for
+`firelag3`, `inner_firelag3` and `b15_latecams`; they agree with the recorded ones to
+within 0.02 µg/m³ (a different bootstrap draw), and no interval changes side of 0.
+ACCEPTANCE: not a model change (records of earlier runs; no code or configs changed).

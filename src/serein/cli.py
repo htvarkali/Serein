@@ -320,6 +320,8 @@ def main(argv=None):
                     help="days of inputs each sensor reads (1 = today only)")
     sp.add_argument("--smoke-weight", type=float, default=6.0,
                     help="loss weight for days >= 35.5 ug/m3 (1 = none)")
+    sp.add_argument("--carry-aqm", action="store_true",
+                    help="experiment (B-15): a lead without AQM starts from the previous lead's AQM")
     sp.set_defaults(fn=cmd_backtest)
 
     sp = sub.add_parser("map", help="forecast map for one day from a trained run")

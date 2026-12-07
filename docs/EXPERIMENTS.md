@@ -1126,3 +1126,40 @@ rows. The day-bootstrap intervals were recomputed with `scripts/compare_runs.py`
 `firelag3`, `inner_firelag3` and `b15_latecams`; they agree with the recorded ones to
 within 0.02 µg/m³ (a different bootstrap draw), and no interval changes side of 0.
 ACCEPTANCE: not a model change (records of earlier runs; no code or configs changed).
+
+## 2026-12-07 B-15: start day 3 from AQM's day 2 (`backtest --carry-aqm`)
+
+Task B-15. The network predicts a correction to a base forecast (`Prep.base`): AQM's
+daily mean where AQM has one, otherwise yesterday's observed mean. The 12z AQM run has
+no full day 3, so the day-3 base is always yesterday's reading, a value 4 days older
+than the target day. Under the 48-hour AQMv5 (to 2021-07-19) day 2 falls back the same
+way. On the 2021-22 training table only (no dev rows looked at), AQM's day-2 mean is a
+better day-3 guess than yesterday's mean (RMSE 15.0 vs. 17.1 µg/m³, log1p RMSE 0.635
+vs. 0.685; on days that turned out at or above 35.5 it reaches a median 38% of the
+observed value vs. 34%), and AQM's day-1 mean is a better day-2 guess than yesterday's
+(13.6 vs. 16.3).
+
+Hypothesis: the network sees `aqm_mean_L2` as an input already, but a correction that
+must undo a 4-day-old starting point is harder to learn than a small one, and masked
+and hidden monitors (whose base comes from neighbors) start from the same stale value.
+Starting a lead without AQM from AQM's previous day (one day only, never carried twice;
+the neighbor base for unsensed places follows the same rule) should lower day-3 RMSE
+and raise day-3 peak capture. Expected: lead 3 better, lead 2 slightly (shared network,
+and 2021 v5 training rows), leads 0-1 about unchanged. Honest prior: under the rule
+the primary test needs lead 1 or 2, so this probably fails the rule even if day 3
+improves, like the 2026-12-04 CAMS try.
+
+Fixed before any run (one variant only):
+
+- Code: today's main plus the opt-in `--carry-aqm` (default off; at the default
+  `Prep.base` and `neighbor_base` give the same values as before, tested in
+  `tests/test_carry_aqm.py`).
+- Tables: the provided ones (`train`, `calibrate` dev; `train_y2021`, `calibrate_y2022`
+  inner fold).
+- Baselines `base_20261207`, `inner_base_20261207` (today's code, flag off); they must
+  reproduce `base_20261205` and `inner_base_20261205` exactly.
+- Variant runs `b15_carry`, `inner_b15_carry`. All runs `--no-gbm --no-ablation`, seeds
+  0-4, all other settings default.
+- Hidden-monitor pair (`base_20261207_holdout`, `b15_carry_holdout`, `--holdout-sites
+  0.2 --no-gbm --no-ablation`) only if the primary test passes on both folds. Same
+  acceptance rule as at the top.

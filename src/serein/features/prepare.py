@@ -61,6 +61,10 @@ class Prep:
     global_clim: float = 1.8
     exclude: tuple = ()          # ablations: input prefixes the model may not see
     use_obs_base: bool = True    # False = base forecast may not use sensor readings
+    # B-15 experiment, off by default: where a lead has no AQM value (always lead 3,
+    # and lead 2 under the 48 h AQMv5), start from the previous lead's AQM instead of
+    # yesterday's reading.
+    carry_aqm: bool = False
 
     # ------------------------------------------------------------------ fit
     def fit(self, train: pd.DataFrame) -> Prep:
@@ -127,17 +131,36 @@ class Prep:
             persist = recent = np.full(len(df), np.nan)
             clim = np.full(len(df), self.global_clim)
         fallback = np.where(np.isfinite(persist), persist, np.where(np.isfinite(recent), recent, clim))
-        out = []
         no_aqm = any(e.startswith("aqm_") for e in self.exclude)
-        for lead in leads:
-            c = f"aqm_mean_L{lead}"
-            a = (np.log1p(df[c].clip(lower=0)).to_numpy() if c in df and not no_aqm
-                 else np.full(len(df), np.nan))
+        out = []
+        for a in aqm_base(lambda c: np.log1p(df[c].clip(lower=0)).to_numpy() if c in df else None,
+                          leads, len(df), no_aqm, self.carry_aqm):
             out.append(np.where(np.isfinite(a), a, fallback))
         return np.stack(out, axis=1).astype(np.float32)
 
     def targets(self, df: pd.DataFrame) -> np.ndarray:
         return np.log1p(df[target_cols(df)].clip(lower=0)).to_numpy(dtype=np.float32)
+
+
+def aqm_base(get, leads: list[int], shape, no_aqm: bool, carry: bool) -> list[np.ndarray]:
+    """AQM part of the base forecast per lead (log1p, NaN where there is none).
+
+    get(column) returns the log1p values of that column or None if it is absent.
+    With carry, a lead without AQM takes the AQM value of the day before it (one day
+    only, never a value carried twice).
+    """
+    own = {}
+    for lead in leads:
+        a = None if no_aqm else get(f"aqm_mean_L{lead}")
+        own[lead] = (np.asarray(a, dtype=np.float32) if a is not None
+                     else np.full(shape, np.nan, np.float32))
+    out = []
+    for lead in leads:
+        a = own[lead]
+        if carry and not no_aqm and lead - 1 in own:
+            a = np.where(np.isfinite(a), a, own[lead - 1])
+        out.append(a)
+    return out
 
 
 @dataclass
@@ -242,12 +265,18 @@ def neighbor_base(gd: GraphData, df: pd.DataFrame, prep: Prep, graph, sources=No
     recent = idw_neighbor_mean(wide("obs_last24"), graph)
     fallback = np.where(np.isfinite(prev), prev, np.where(np.isfinite(recent), recent, prep.global_clim))
     leads = leads_of(df)
-    out = np.empty((T, N, L), np.float32)
-    for li, lead in enumerate(leads):
+    t_idx, n_idx = np.where(gd.row_index >= 0)
+
+    def aqm_wide(c):
+        if c not in df:
+            return None
         a = np.full((T, N), np.nan, np.float32)
-        c = f"aqm_mean_L{lead}"
-        if c in df and not any(e.startswith("aqm_") for e in prep.exclude):
-            t, n = np.where(gd.row_index >= 0)
-            a[t, n] = np.log1p(df[c].clip(lower=0).to_numpy()[gd.row_index[t, n]])
+        a[t_idx, n_idx] = np.log1p(df[c].clip(lower=0).to_numpy()[gd.row_index[t_idx, n_idx]])
+        return a
+
+    no_aqm = any(e.startswith("aqm_") for e in prep.exclude)
+    out = np.empty((T, N, L), np.float32)
+    aqm = aqm_base(aqm_wide, leads, (T, N), no_aqm, getattr(prep, "carry_aqm", False))
+    for li, a in enumerate(aqm):
         out[..., li] = np.where(np.isfinite(a), a, fallback)
     return out

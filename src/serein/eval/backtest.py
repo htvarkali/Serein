@@ -251,8 +251,11 @@ def run_backtest(study: Study, args) -> dict:
         holdout[rng.choice(len(node_ids), round(frac * len(node_ids)), replace=False)] = True
     hidden_ids = set(np.array(node_ids)[holdout])
     prep = Prep(exclude=tuple(drop),
-                use_obs_base=not any(p.startswith("obs_") for p in drop)).fit(
+                use_obs_base=not any(p.startswith("obs_") for p in drop),
+                carry_aqm=bool(getattr(args, "carry_aqm", False))).fit(
         train[~train["point_id"].isin(hidden_ids)])
+    if prep.carry_aqm:
+        log("base: a lead without AQM starts from the previous lead's AQM (--carry-aqm)")
     gds = {k: to_graph_data(v, prep, node_ids)
            for k, v in {"train": train, "val": val, "conf": conf, "test": test}.items()}
     F = gds["train"].X.shape[2]

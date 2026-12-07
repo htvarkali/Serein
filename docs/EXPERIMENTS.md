@@ -1126,3 +1126,77 @@ rows. The day-bootstrap intervals were recomputed with `scripts/compare_runs.py`
 `firelag3`, `inner_firelag3` and `b15_latecams`; they agree with the recorded ones to
 within 0.02 µg/m³ (a different bootstrap draw), and no interval changes side of 0.
 ACCEPTANCE: not a model change (records of earlier runs; no code or configs changed).
+
+## 2026-12-07 B-15: start day 3 from AQM's day 2 (`backtest --carry-aqm`)
+
+Task B-15. The network predicts a correction to a base forecast (`Prep.base`): AQM's
+daily mean where AQM has one, otherwise yesterday's observed mean. The 12z AQM run has
+no full day 3, so the day-3 base is always yesterday's reading, a value 4 days older
+than the target day. Under the 48-hour AQMv5 (to 2021-07-19) day 2 falls back the same
+way. On the 2021-22 training table only (no dev rows looked at), AQM's day-2 mean is a
+better day-3 guess than yesterday's mean (RMSE 15.0 vs. 17.1 µg/m³, log1p RMSE 0.635
+vs. 0.685; on days that turned out at or above 35.5 it reaches a median 38% of the
+observed value vs. 34%), and AQM's day-1 mean is a better day-2 guess than yesterday's
+(13.6 vs. 16.3).
+
+Hypothesis: the network sees `aqm_mean_L2` as an input already, but a correction that
+must undo a 4-day-old starting point is harder to learn than a small one, and masked
+and hidden monitors (whose base comes from neighbors) start from the same stale value.
+Starting a lead without AQM from AQM's previous day (one day only, never carried twice;
+the neighbor base for unsensed places follows the same rule) should lower day-3 RMSE
+and raise day-3 peak capture. Expected: lead 3 better, lead 2 slightly (shared network,
+and 2021 v5 training rows), leads 0-1 about unchanged. Honest prior: under the rule
+the primary test needs lead 1 or 2, so this probably fails the rule even if day 3
+improves, like the 2026-12-04 CAMS try.
+
+Fixed before any run (one variant only):
+
+- Code: today's main plus the opt-in `--carry-aqm` (default off; at the default
+  `Prep.base` and `neighbor_base` give the same values as before, tested in
+  `tests/test_carry_aqm.py`). Committed with this pre-registration as 86da54a on
+  branch `conrad/b15-carry-aqm-code`, before any run.
+- Tables: the provided ones (`train`, `calibrate` dev; `train_y2021`, `calibrate_y2022`
+  inner fold).
+- Baselines `base_20261207`, `inner_base_20261207` (today's code, flag off); they must
+  reproduce `base_20261205` and `inner_base_20261205` exactly.
+- Variant runs `b15_carry`, `inner_b15_carry`. All runs `--no-gbm --no-ablation`, seeds
+  0-4, all other settings default.
+- Hidden-monitor pair (`base_20261207_holdout`, `b15_carry_holdout`, `--holdout-sites
+  0.2 --no-gbm --no-ablation`) only if the primary test passes on both folds. Same
+  acceptance rule as at the top.
+
+Checks. All four runs used code 86da54a (clean). `base_20261207` and
+`inner_base_20261207` reproduce `base_20261205` and `inner_base_20261205` exactly (all
+20 SmokeCast columns, all 32,725 rows). Both variant runs log the `--carry-aqm` base
+rule and the same 65 inputs as the baseline.
+
+Result (RMSE current -> new, 95% day-bootstrap interval of new - current, 1000
+resamples, `scripts/compare_runs.py`):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 0 | 4.362 -> 4.418 | (-0.08, +0.23) | 4.040 -> 4.212 | (-0.04, +0.34) |
+| 1 | 7.776 -> 7.988 | (-0.09, +0.53) | 6.463 -> 6.464 | (-0.07, +0.09) |
+| 2 | 9.721 -> 9.863 | (+0.003, +0.27) | 8.034 -> 7.924 | (-0.23, -0.0004) |
+| 3 | 11.584 -> 11.552 | (-0.28, +0.20) | 10.439 -> 10.185 | (-0.47, -0.05) |
+
+Smoke-day RMSE (HMS smoke over the site yesterday): dev 6.33 / 11.04 / 13.83 / 16.71 ->
+6.40 / 11.31 / 14.03 / 16.71; inner 6.14 / 9.82 / 11.62 / 16.16 -> 6.45 / 9.82 / 11.45 /
+15.54. USG CSI: dev 0.656 / 0.535 / 0.435 / 0.287 -> 0.668 / 0.507 / 0.435 / 0.301;
+inner 0.673 / 0.459 / 0.230 / 0.120 -> 0.673 / 0.450 / 0.247 / 0.129. Peak capture
+(median forecast / observed on days at or above 35.5), day 3: dev 0.29 -> 0.30, inner
+0.24 -> 0.24. 90% coverage 0.89-0.91 in all four runs.
+
+The hypothesis is not supported on the development weeks. On the 2022 inner fold it
+works as expected (day 2 better by 1%, interval just below 0; day 3 better by 2.4%,
+interval below 0; smoke-day RMSE and day 2-3 CSI better), but on the 2023 dev weeks day
+3 barely moves (-0.03, interval straddles 0) and day 2 is worse with its interval
+entirely above 0, so the rule fails twice. Days 0-1 also move on both folds although
+their base is unchanged, because all leads share one network. The training-table
+diagnostic (AQM day 2 beats yesterday's mean as a day-3 guess) does not carry over: the
+network already reads `aqm_mean_L2`, so moving the starting point mostly changes what
+it must learn, not what it knows. This is the second B-15 try (after CAMS for days 2-3,
+2026-12-04) that helps day 3 on one fold only. Hidden-monitor runs not made (primary
+test failed, as fixed above). The code stays on branch `conrad/b15-carry-aqm-code`; main
+is unchanged.
+ACCEPTANCE: FAIL b15_carry, inner_b15_carry: no dev lead 1-2 better; dev lead 2 worse with its interval above 0 (+0.003, +0.27).

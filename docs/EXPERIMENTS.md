@@ -1240,3 +1240,39 @@ Fixed before any run (one variant only):
 - Hidden-monitor pair (`base_20261208_holdout`, `b15_leadstop_holdout`,
   `--holdout-sites 0.2 --no-gbm --no-ablation`) only if the primary test passes on both
   folds. Same acceptance rule as at the top.
+
+Checks. All four runs used code 8c44923 (clean). `base_20261208` and
+`inner_base_20261208` (run on b2f0708, today's main) reproduce `base_20261207` and
+`inner_base_20261207` exactly (all 20 SmokeCast columns, all 32,725 rows), and a third
+run on 8c44923 with the flag off (`base_20261208_code`) reproduces `base_20261208`
+exactly, so moving the training loop into a helper changed nothing. Best epoch by lead
+(leads 0-3) in the five dev members: [62, 23, 23, 36], [55, 42, 27, 28], [43, 43, 16,
+16], [99, 64, 8, 19], [46, 32, 13, 31]; inner fold: [61, 11, 3, 14], [41, 11, 11, 11],
+[72, 19, 19, 24], [67, 6, 7, 11], [52, 6, 14, 8]. The baseline's single stopping epoch
+(the stop minus the patience of 30) was 31-55 on dev and 5-19 on the inner fold, so days
+2-3 do prefer earlier weights than day 0, as guessed.
+
+Result (RMSE current -> new, 95% day-bootstrap interval of new - current, 1000
+resamples, `scripts/compare_runs.py`):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 0 | 4.362 -> 4.404 | (-0.06, +0.18) | 4.040 -> 3.951 | (-0.27, +0.07) |
+| 1 | 7.776 -> 7.725 | (-0.17, +0.07) | 6.463 -> 6.533 | (-0.01, +0.16) |
+| 2 | 9.721 -> 9.617 | (-0.31, +0.08) | 8.034 -> 7.862 | (-0.28, -0.08) |
+| 3 | 11.584 -> 11.515 | (-0.40, +0.39) | 10.439 -> 10.626 | (+0.08, +0.30) |
+
+Smoke-day RMSE (HMS smoke over the site yesterday): dev 6.33 / 11.04 / 13.83 / 16.71 ->
+6.41 / 10.96 / 13.66 / 16.63; inner 6.14 / 9.82 / 11.62 / 16.16 -> 6.12 / 9.93 / 11.34
+/ 16.47. USG CSI: dev 0.656 / 0.535 / 0.435 / 0.287 -> 0.663 / 0.541 / 0.428 / 0.314;
+inner 0.673 / 0.459 / 0.230 / 0.120 -> 0.652 / 0.459 / 0.255 / 0.121. 90% coverage
+0.89-0.91 in all four runs.
+
+The hypothesis is partly supported and fails the rule. Day 2 improves on both folds
+(dev -1.1%, interval straddles 0; inner -2.1%, interval below 0), the first B-15 try
+with day 2 better on both folds. But no dev lead 1-2 interval lies below 0, and inner
+day 3 is worse with its interval above 0 (inner day 3 chose epochs 8-24 on a noisy
+per-lead loss). Days 0-1 move in opposite directions on the two folds. Hidden-monitor
+runs not made (primary test failed, as fixed above). The code stays on branch
+`conrad/b15-lead-stop-code`; main is unchanged.
+ACCEPTANCE: FAIL b15_leadstop, inner_b15_leadstop: no dev lead 1-2 interval below 0 (lead 2 -0.31 to +0.08); inner lead 3 worse with its interval above 0 (+0.08, +0.30).

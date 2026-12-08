@@ -1200,3 +1200,133 @@ it must learn, not what it knows. This is the second B-15 try (after CAMS for da
 test failed, as fixed above). The code stays on branch `conrad/b15-carry-aqm-code`; main
 is unchanged.
 ACCEPTANCE: FAIL b15_carry, inner_b15_carry: no dev lead 1-2 better; dev lead 2 worse with its interval above 0 (+0.003, +0.27).
+
+## 2026-12-08 B-15: each lead keeps its own best epoch (`backtest --lead-stop`)
+
+Record only. The code and its tests (`tests/test_lead_stop.py`) are on branch
+`conrad/b15-lead-stop-code` (8c44923 for V1, 3dda528 for V2), each committed with its
+pre-registration before the runs; main has none of it.
+
+Task B-15. One network forecasts all four leads, and training keeps the weights of the
+single epoch with the lowest validation loss summed over all leads (even ISO weeks of
+the calibration season, patience 30). Days 0-1 have the most rows that are easy to fit
+(AQM and HRRR are inputs) and dominate that sum, so the chosen epoch is the one that
+suits them; days 2-3 may be best at an earlier epoch (less fitted to the two training
+seasons) or a later one. Earlier tries that changed the network or the loss moved every
+lead because the whole training run changed; the separate day 2-3 network (2026-11-27)
+had its own stopping epoch but also its own weights and training noise.
+
+Hypothesis: with the training steps unchanged, letting each lead take the weights of the
+epoch where its own validation loss is lowest lowers day 2 RMSE (and perhaps day 3)
+without touching what the model learns. Because the seed, batches and schedule stay the
+same, the runs differ only in which saved weights forecast each lead, so the comparison
+has no retraining noise and small real changes can show. Expected: at most a few
+percent at days 2-3, days 0-1 about unchanged. Honest prior: the per-lead validation
+loss on one season is noisy, and choosing four epochs on it may only fit that noise, in
+which case dev and the inner fold will disagree.
+
+Fixed before any run (one variant only):
+
+- Code: today's main plus the opt-in `--lead-stop` (default off). Per lead, the
+  validation loss uses the training loss's weighting (smoke days 6x). Training continues
+  until no lead has improved for 30 epochs (the same patience), so the lead whose best
+  epoch is latest sets the length. The training steps are the default ones
+  (`tests/test_lead_stop.py` checks the batch losses are identical and that each lead is
+  forecast from its own weights). Not exported: with the flag the run is scored but
+  writes no model files for maps or live use; a PASS would need export support before
+  any merge.
+- Tables: the provided ones (`train`, `calibrate` dev; `train_y2021`, `calibrate_y2022`
+  inner fold).
+- Baselines `base_20261208`, `inner_base_20261208` (today's code, flag off); they must
+  reproduce `base_20261207` and `inner_base_20261207` exactly.
+- Variant runs `b15_leadstop`, `inner_b15_leadstop`. All runs `--no-gbm --no-ablation`,
+  seeds 0-4, all other settings default.
+- Hidden-monitor pair (`base_20261208_holdout`, `b15_leadstop_holdout`,
+  `--holdout-sites 0.2 --no-gbm --no-ablation`) only if the primary test passes on both
+  folds. Same acceptance rule as at the top.
+
+Checks. All four runs used code 8c44923 (clean). `base_20261208` and
+`inner_base_20261208` (run on b2f0708, today's main) reproduce `base_20261207` and
+`inner_base_20261207` exactly (all 20 SmokeCast columns, all 32,725 rows), and a third
+run on 8c44923 with the flag off (`base_20261208_code`) reproduces `base_20261208`
+exactly, so moving the training loop into a helper changed nothing. Best epoch by lead
+(leads 0-3) in the five dev members: [62, 23, 23, 36], [55, 42, 27, 28], [43, 43, 16,
+16], [99, 64, 8, 19], [46, 32, 13, 31]; inner fold: [61, 11, 3, 14], [41, 11, 11, 11],
+[72, 19, 19, 24], [67, 6, 7, 11], [52, 6, 14, 8]. The baseline's single stopping epoch
+(the stop minus the patience of 30) was 31-55 on dev and 5-19 on the inner fold, so days
+2-3 do prefer earlier weights than day 0, as guessed.
+
+Result (RMSE current -> new, 95% day-bootstrap interval of new - current, 1000
+resamples, `scripts/compare_runs.py`):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 0 | 4.362 -> 4.404 | (-0.06, +0.18) | 4.040 -> 3.951 | (-0.27, +0.07) |
+| 1 | 7.776 -> 7.725 | (-0.17, +0.07) | 6.463 -> 6.533 | (-0.01, +0.16) |
+| 2 | 9.721 -> 9.617 | (-0.31, +0.08) | 8.034 -> 7.862 | (-0.28, -0.08) |
+| 3 | 11.584 -> 11.515 | (-0.40, +0.39) | 10.439 -> 10.626 | (+0.08, +0.30) |
+
+Smoke-day RMSE (HMS smoke over the site yesterday): dev 6.33 / 11.04 / 13.83 / 16.71 ->
+6.41 / 10.96 / 13.66 / 16.63; inner 6.14 / 9.82 / 11.62 / 16.16 -> 6.12 / 9.93 / 11.34
+/ 16.47. USG CSI: dev 0.656 / 0.535 / 0.435 / 0.287 -> 0.663 / 0.541 / 0.428 / 0.314;
+inner 0.673 / 0.459 / 0.230 / 0.120 -> 0.652 / 0.459 / 0.255 / 0.121. 90% coverage
+0.89-0.91 in all four runs.
+
+The hypothesis is partly supported and fails the rule. Day 2 improves on both folds
+(dev -1.1%, interval straddles 0; inner -2.1%, interval below 0), the first B-15 try
+with day 2 better on both folds. But no dev lead 1-2 interval lies below 0, and inner
+day 3 is worse with its interval above 0 (inner day 3 chose epochs 8-24 on a noisy
+per-lead loss). Days 0-1 move in opposite directions on the two folds. Hidden-monitor
+runs not made (primary test failed, as fixed above). The code stays on branch
+`conrad/b15-lead-stop-code`; main is unchanged.
+ACCEPTANCE: FAIL b15_leadstop, inner_b15_leadstop: no dev lead 1-2 interval below 0 (lead 2 -0.31 to +0.08); inner lead 3 worse with its interval above 0 (+0.08, +0.30).
+
+### V2, written after seeing V1 and before running it: pooled stopping epochs (`--lead-groups "0,1;2,3"`)
+
+V1 found that days 2-3 prefer earlier weights, and day 2 improved on both folds, but
+each lead chose its epoch on its own validation loss, and inner day 3 (epochs 8-24)
+got worse. One season of validation rows per lead is a noisy basis for a choice.
+Hypothesis: choosing one epoch for days 0-1 on their pooled validation loss and one for
+days 2-3 on theirs keeps the day 2-3 gain from earlier weights while halving the number
+of choices and pooling the rows each choice rests on, so inner day 3 should no longer
+get worse and days 0-1 should stay close to the current single epoch. Caveat written
+now: this variant was designed after seeing V1's numbers on both folds, so a pass is
+weaker evidence than a first try and the final test is the only clean check.
+
+Fixed before any run (one variant only): code = V1's code plus `--lead-groups` (pooled
+validation loss = summed loss over the group's targets divided by their count; the
+training steps are unchanged), committed with this text before the run. Runs
+`b15_leadgrp`, `inner_b15_leadgrp` against the same baselines `base_20261208`,
+`inner_base_20261208`; all `--no-gbm --no-ablation`, seeds 0-4. Hidden-monitor pair
+(`base_20261208_holdout`, `b15_leadgrp_holdout`) only if the primary test passes on
+both folds. Same acceptance rule.
+
+Checks. Both runs used code 3dda528 (clean) and log one epoch per group. Best epoch by
+lead in the five dev members: [43, 43, 36, 36], [44, 44, 27, 27], [43, 43, 16, 16],
+[64, 64, 13, 13], [32, 32, 13, 13]; inner fold: [32, 32, 7, 7], [11, 11, 11, 11], [19,
+19, 12, 12], [29, 29, 11, 11], [52, 52, 8, 8].
+
+Result (RMSE current -> new, 95% day-bootstrap interval of new - current, 1000
+resamples, `scripts/compare_runs.py`; same baselines as V1):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 0 | 4.362 -> 4.500 | (-0.05, +0.31) | 4.040 -> 3.915 | (-0.27, +0.02) |
+| 1 | 7.776 -> 7.823 | (-0.07, +0.17) | 6.463 -> 6.674 | (-0.01, +0.51) |
+| 2 | 9.721 -> 9.708 | (-0.10, +0.08) | 8.034 -> 8.060 | (-0.08, +0.14) |
+| 3 | 11.584 -> 11.487 | (-0.34, +0.24) | 10.439 -> 10.875 | (+0.25, +0.67) |
+
+Smoke-day RMSE: dev 6.33 / 11.04 / 13.83 / 16.71 -> 6.55 / 11.12 / 13.82 / 16.60; inner
+6.14 / 9.82 / 11.62 / 16.16 -> 6.02 / 10.15 / 11.64 / 16.85. USG CSI: dev 0.668 / 0.533
+/ 0.437 / 0.299; inner 0.671 / 0.413 / 0.235 / 0.117 (baselines as in V1). 90% coverage
+0.89-0.91 in both runs.
+
+The V2 hypothesis is not supported: pooling made things worse, not better. Day 2 loses
+V1's gain on both folds, inner day 3 is worse by 4% with its interval above 0 (the
+pooled day 2-3 epoch, 7-12, is earlier still), and inner day 1 is worse by 3%. What the
+two versions show together: the validation weeks of one season do not choose a better
+epoch for days 2-3 than the shared one in a way that holds on the other fold; the day-2
+gain of V1 was within the noise of that choice. Hidden-monitor runs not made. Lead stop
+is closed for B-15; the code stays on branch `conrad/b15-lead-stop-code`, main is
+unchanged.
+ACCEPTANCE: FAIL b15_leadgrp, inner_b15_leadgrp: no lead better on dev; inner lead 3 worse with its interval above 0 (+0.25, +0.67).

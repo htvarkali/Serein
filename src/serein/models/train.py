@@ -39,6 +39,10 @@ class TrainConfig:
     # the day-2 warning rate by 7 points. Costs ~1.8x training time.
     deterministic: bool = True
     history: int = 1            # days of inputs each sensor reads (1 = today only)
+    # Development option (B-15): keep, for each lead, the weights from the epoch with
+    # that lead's best validation loss, and train until no lead has improved for
+    # `patience` epochs. Off = one stopping epoch for all leads (the frozen setting).
+    lead_stop: bool = False
 
 
 def _device():
@@ -122,29 +126,31 @@ class Trainer:
             n += k
         return tot / max(n, 1)
 
+    @torch.no_grad()
+    def evaluate_leads(self, gd: GraphData) -> np.ndarray:
+        """Validation loss of each lead separately (same weighting as the training loss)."""
+        self.model.eval()
+        tot = np.zeros(gd.Y.shape[-1])
+        n = np.zeros(gd.Y.shape[-1])
+        for s in range(0, len(gd.days), 16):
+            idx = np.arange(s, min(s + 16, len(gd.days)))
+            x, w, b, y, xh = self._tensors(gd, idx)
+            q = self._forward(x, w, b, xh)
+            for li in range(y.shape[-1]):
+                k = torch.isfinite(y[..., li]).sum().item()
+                tot[li] += self._loss(q[..., li, :], y[..., li]).item() * k
+                n[li] += k
+        return tot / np.maximum(n, 1)
+
     def fit(self, train: GraphData, val: GraphData, log=print) -> dict:
+        if self.cfg.lead_stop:
+            return self._fit_lead_stop(train, val, log)
         opt = torch.optim.AdamW(self.model.parameters(), lr=self.cfg.lr,
                                 weight_decay=self.cfg.weight_decay)
         sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=self.cfg.epochs)
         best, best_state, bad, hist = np.inf, None, 0, []
-        T = len(train.days)
         for ep in range(self.cfg.epochs):
-            self.model.train()
-            perm = np.random.permutation(T)
-            tl = []
-            for s in range(0, T, self.cfg.batch_days):
-                idx = perm[s:s + self.cfg.batch_days]
-                x, w, b, y, xh = self._tensors(train, idx)
-                b_nbr = (torch.as_tensor(train.base_nbr[idx], device=self.dev)
-                         if train.base_nbr is not None else None)
-                x, b, xh = self._mask_nodes(x, b, b_nbr, xh)
-                loss = self._loss(self._forward(x, w, b, xh), y)
-                opt.zero_grad()
-                loss.backward()
-                torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
-                opt.step()
-                tl.append(loss.item())
-            sched.step()
+            tl = self._train_epoch(train, opt, sched)
             vl = self.evaluate(val)
             hist.append((ep, float(np.mean(tl)), vl))
             if vl < best - 1e-5:
@@ -160,9 +166,84 @@ class Trainer:
             self.model.load_state_dict(best_state)
         return {"best_val": best, "history": hist}
 
+    def _train_epoch(self, train: GraphData, opt, sched) -> list[float]:
+        """One pass over the training days in random order; returns the batch losses."""
+        self.model.train()
+        T = len(train.days)
+        perm = np.random.permutation(T)
+        tl = []
+        for s in range(0, T, self.cfg.batch_days):
+            idx = perm[s:s + self.cfg.batch_days]
+            x, w, b, y, xh = self._tensors(train, idx)
+            b_nbr = (torch.as_tensor(train.base_nbr[idx], device=self.dev)
+                     if train.base_nbr is not None else None)
+            x, b, xh = self._mask_nodes(x, b, b_nbr, xh)
+            loss = self._loss(self._forward(x, w, b, xh), y)
+            opt.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
+            opt.step()
+            tl.append(loss.item())
+        sched.step()
+        return tl
+
+    def _fit_lead_stop(self, train: GraphData, val: GraphData, log=print) -> dict:
+        """Same training run as `fit`, but each lead keeps the weights of the epoch with
+        its own best validation loss. The training steps are identical to `fit` (same
+        seed, same batches, same schedule); only which saved weights forecast each lead
+        changes. Training continues until no lead has improved for `patience` epochs."""
+        opt = torch.optim.AdamW(self.model.parameters(), lr=self.cfg.lr,
+                                weight_decay=self.cfg.weight_decay)
+        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=self.cfg.epochs)
+        n_leads = val.Y.shape[-1]
+        best = np.full(n_leads, np.inf)
+        best_ep = np.full(n_leads, -1)
+        states: list[dict | None] = [None] * n_leads
+        bad, hist = 0, []
+        for ep in range(self.cfg.epochs):
+            tl = self._train_epoch(train, opt, sched)
+            vls = self.evaluate_leads(val)
+            hist.append((ep, float(np.mean(tl)), vls.tolist()))
+            improved = vls < best - 1e-5
+            if improved.any():
+                snap = copy.deepcopy(self.model.state_dict())
+                for li in np.flatnonzero(improved):
+                    best[li], best_ep[li], states[li] = vls[li], ep, snap
+                bad = 0
+            else:
+                bad += 1
+            if ep % 10 == 0 or bad == 0:
+                marks = "".join("*" if i else "." for i in improved)
+                log(f"  epoch {ep:3d} train {np.mean(tl):.4f} val by lead "
+                    f"{' '.join(f'{v:.4f}' for v in vls)} {marks}")
+            if bad >= self.cfg.patience:
+                log(f"  early stop at epoch {ep}")
+                break
+        log(f"  best epoch by lead: {best_ep.tolist()}")
+        self.lead_states = states
+        self.lead_best_epoch = best_ep.tolist()
+        return {"best_val": best.tolist(), "best_epoch": best_ep.tolist(), "history": hist}
+
     @torch.no_grad()
     def predict(self, gd: GraphData) -> np.ndarray:
         """Quantiles [T, N, L, Q] in log1p space."""
+        states = getattr(self, "lead_states", None)
+        if states is None:
+            return self._predict_all(gd)
+        # Lead stop: each lead comes from its own saved weights. The model is left
+        # holding the last lead's weights afterwards.
+        out = None
+        for li, state in enumerate(states):
+            if state is None:
+                raise RuntimeError(f"lead {li} never had a finite validation loss")
+            self.model.load_state_dict(state)
+            q = self._predict_all(gd)
+            out = q if out is None else out
+            out[..., li, :] = q[..., li, :]
+        return out
+
+    @torch.no_grad()
+    def _predict_all(self, gd: GraphData) -> np.ndarray:
         self.model.eval()
         outs = []
         for s in range(0, len(gd.days), 16):

@@ -1200,3 +1200,43 @@ it must learn, not what it knows. This is the second B-15 try (after CAMS for da
 test failed, as fixed above). The code stays on branch `conrad/b15-carry-aqm-code`; main
 is unchanged.
 ACCEPTANCE: FAIL b15_carry, inner_b15_carry: no dev lead 1-2 better; dev lead 2 worse with its interval above 0 (+0.003, +0.27).
+
+## 2026-12-08 B-15: each lead keeps its own best epoch (`backtest --lead-stop`)
+
+Task B-15. One network forecasts all four leads, and training keeps the weights of the
+single epoch with the lowest validation loss summed over all leads (even ISO weeks of
+the calibration season, patience 30). Days 0-1 have the most rows that are easy to fit
+(AQM and HRRR are inputs) and dominate that sum, so the chosen epoch is the one that
+suits them; days 2-3 may be best at an earlier epoch (less fitted to the two training
+seasons) or a later one. Earlier tries that changed the network or the loss moved every
+lead because the whole training run changed; the separate day 2-3 network (2026-11-27)
+had its own stopping epoch but also its own weights and training noise.
+
+Hypothesis: with the training steps unchanged, letting each lead take the weights of the
+epoch where its own validation loss is lowest lowers day 2 RMSE (and perhaps day 3)
+without touching what the model learns. Because the seed, batches and schedule stay the
+same, the runs differ only in which saved weights forecast each lead, so the comparison
+has no retraining noise and small real changes can show. Expected: at most a few
+percent at days 2-3, days 0-1 about unchanged. Honest prior: the per-lead validation
+loss on one season is noisy, and choosing four epochs on it may only fit that noise, in
+which case dev and the inner fold will disagree.
+
+Fixed before any run (one variant only):
+
+- Code: today's main plus the opt-in `--lead-stop` (default off). Per lead, the
+  validation loss uses the training loss's weighting (smoke days 6x). Training continues
+  until no lead has improved for 30 epochs (the same patience), so the lead whose best
+  epoch is latest sets the length. The training steps are the default ones
+  (`tests/test_lead_stop.py` checks the batch losses are identical and that each lead is
+  forecast from its own weights). Not exported: with the flag the run is scored but
+  writes no model files for maps or live use; a PASS would need export support before
+  any merge.
+- Tables: the provided ones (`train`, `calibrate` dev; `train_y2021`, `calibrate_y2022`
+  inner fold).
+- Baselines `base_20261208`, `inner_base_20261208` (today's code, flag off); they must
+  reproduce `base_20261207` and `inner_base_20261207` exactly.
+- Variant runs `b15_leadstop`, `inner_b15_leadstop`. All runs `--no-gbm --no-ablation`,
+  seeds 0-4, all other settings default.
+- Hidden-monitor pair (`base_20261208_holdout`, `b15_leadstop_holdout`,
+  `--holdout-sites 0.2 --no-gbm --no-ablation`) only if the primary test passes on both
+  folds. Same acceptance rule as at the top.

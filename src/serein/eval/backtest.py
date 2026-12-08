@@ -330,7 +330,8 @@ def run_backtest(study: Study, args) -> dict:
                               weight_decay=getattr(args, "weight_decay", 1e-4),
                               lr=getattr(args, "lr", 2e-3),
                               smoke_weight=getattr(args, "smoke_weight", 1.0),
-                              history=history)
+                              history=history,
+                              lead_stop=bool(getattr(args, "lead_stop", False)))
             log(f"\n## training {name} (seed {args.seed + k})")
             tr = Trainer(F, len(leads), g, gds["train"].feat_names, cfg)
             tr.fit(gds["train"], gds["val"], log=log)
@@ -351,7 +352,11 @@ def run_backtest(study: Study, args) -> dict:
             q_conf_cal = calibrate_quantiles(q_conf, cqr, QUANTILES)
         preds_q[name], levels[name] = q_test, QUANTILES
         cqr_store[name] = {f"{k[0]}_{k[1]}": v for k, v in cqr.qhat.items()}
-        if name == "smokecast":
+        if name == "smokecast" and cfg.lead_stop:
+            # One set of weights per lead is not an exportable model yet; this
+            # development option is scored only, not saved for maps or live use.
+            log("lead stop: model export skipped (development option)")
+        elif name == "smokecast":
             from serein.models.infer import save_artifacts
             save_artifacts(out_dir, prep, node_ids, F, leads, cfg, cqr, states,
                            seeds=[args.seed + k for k in range(n_seeds)])

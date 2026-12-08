@@ -1296,3 +1296,33 @@ training steps are unchanged), committed with this text before the run. Runs
 `inner_base_20261208`; all `--no-gbm --no-ablation`, seeds 0-4. Hidden-monitor pair
 (`base_20261208_holdout`, `b15_leadgrp_holdout`) only if the primary test passes on
 both folds. Same acceptance rule.
+
+Checks. Both runs used code 3dda528 (clean) and log one epoch per group. Best epoch by
+lead in the five dev members: [43, 43, 36, 36], [44, 44, 27, 27], [43, 43, 16, 16],
+[64, 64, 13, 13], [32, 32, 13, 13]; inner fold: [32, 32, 7, 7], [11, 11, 11, 11], [19,
+19, 12, 12], [29, 29, 11, 11], [52, 52, 8, 8].
+
+Result (RMSE current -> new, 95% day-bootstrap interval of new - current, 1000
+resamples, `scripts/compare_runs.py`; same baselines as V1):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval |
+|---|---|---|---|---|
+| 0 | 4.362 -> 4.500 | (-0.05, +0.31) | 4.040 -> 3.915 | (-0.27, +0.02) |
+| 1 | 7.776 -> 7.823 | (-0.07, +0.17) | 6.463 -> 6.674 | (-0.01, +0.51) |
+| 2 | 9.721 -> 9.708 | (-0.10, +0.08) | 8.034 -> 8.060 | (-0.08, +0.14) |
+| 3 | 11.584 -> 11.487 | (-0.34, +0.24) | 10.439 -> 10.875 | (+0.25, +0.67) |
+
+Smoke-day RMSE: dev 6.33 / 11.04 / 13.83 / 16.71 -> 6.55 / 11.12 / 13.82 / 16.60; inner
+6.14 / 9.82 / 11.62 / 16.16 -> 6.02 / 10.15 / 11.64 / 16.85. USG CSI: dev 0.668 / 0.533
+/ 0.437 / 0.299; inner 0.671 / 0.413 / 0.235 / 0.117 (baselines as in V1). 90% coverage
+0.89-0.91 in both runs.
+
+The V2 hypothesis is not supported: pooling made things worse, not better. Day 2 loses
+V1's gain on both folds, inner day 3 is worse by 4% with its interval above 0 (the
+pooled day 2-3 epoch, 7-12, is earlier still), and inner day 1 is worse by 3%. What the
+two versions show together: the validation weeks of one season do not choose a better
+epoch for days 2-3 than the shared one in a way that holds on the other fold; the day-2
+gain of V1 was within the noise of that choice. Hidden-monitor runs not made. Lead stop
+is closed for B-15; the code stays on branch `conrad/b15-lead-stop-code`, main is
+unchanged.
+ACCEPTANCE: FAIL b15_leadgrp, inner_b15_leadgrp: no lead better on dev; inner lead 3 worse with its interval above 0 (+0.25, +0.67).

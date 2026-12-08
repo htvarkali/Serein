@@ -43,6 +43,9 @@ class TrainConfig:
     # that lead's best validation loss, and train until no lead has improved for
     # `patience` epochs. Off = one stopping epoch for all leads (the frozen setting).
     lead_stop: bool = False
+    # Optional pooling for lead stop: leads in one group share a stopping epoch chosen
+    # on their combined validation loss, e.g. ((0, 1), (2, 3)). None = each lead alone.
+    lead_groups: tuple[tuple[int, ...], ...] | None = None
 
 
 def _device():
@@ -129,6 +132,12 @@ class Trainer:
     @torch.no_grad()
     def evaluate_leads(self, gd: GraphData) -> np.ndarray:
         """Validation loss of each lead separately (same weighting as the training loss)."""
+        tot, n = self._lead_sums(gd)
+        return tot / np.maximum(n, 1)
+
+    @torch.no_grad()
+    def _lead_sums(self, gd: GraphData) -> tuple[np.ndarray, np.ndarray]:
+        """Per lead: summed validation loss over targets, and the number of targets."""
         self.model.eval()
         tot = np.zeros(gd.Y.shape[-1])
         n = np.zeros(gd.Y.shape[-1])
@@ -140,7 +149,7 @@ class Trainer:
                 k = torch.isfinite(y[..., li]).sum().item()
                 tot[li] += self._loss(q[..., li, :], y[..., li]).item() * k
                 n[li] += k
-        return tot / np.maximum(n, 1)
+        return tot, n
 
     def fit(self, train: GraphData, val: GraphData, log=print) -> dict:
         if self.cfg.lead_stop:
@@ -196,33 +205,39 @@ class Trainer:
                                 weight_decay=self.cfg.weight_decay)
         sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=self.cfg.epochs)
         n_leads = val.Y.shape[-1]
-        best = np.full(n_leads, np.inf)
-        best_ep = np.full(n_leads, -1)
-        states: list[dict | None] = [None] * n_leads
+        groups = self.cfg.lead_groups or tuple((li,) for li in range(n_leads))
+        if sorted(li for g in groups for li in g) != list(range(n_leads)):
+            raise ValueError(f"lead groups {groups} must name every lead 0-{n_leads - 1} once")
+        best = np.full(len(groups), np.inf)
+        best_ep = np.full(len(groups), -1)
+        states: list[dict | None] = [None] * len(groups)
         bad, hist = 0, []
         for ep in range(self.cfg.epochs):
             tl = self._train_epoch(train, opt, sched)
-            vls = self.evaluate_leads(val)
-            hist.append((ep, float(np.mean(tl)), vls.tolist()))
+            tot, n = self._lead_sums(val)
+            vls = np.array([tot[list(g)].sum() / max(n[list(g)].sum(), 1) for g in groups])
+            hist.append((ep, float(np.mean(tl)), (tot / np.maximum(n, 1)).tolist()))
             improved = vls < best - 1e-5
             if improved.any():
                 snap = copy.deepcopy(self.model.state_dict())
-                for li in np.flatnonzero(improved):
-                    best[li], best_ep[li], states[li] = vls[li], ep, snap
+                for gi in np.flatnonzero(improved):
+                    best[gi], best_ep[gi], states[gi] = vls[gi], ep, snap
                 bad = 0
             else:
                 bad += 1
             if ep % 10 == 0 or bad == 0:
                 marks = "".join("*" if i else "." for i in improved)
-                log(f"  epoch {ep:3d} train {np.mean(tl):.4f} val by lead "
+                log(f"  epoch {ep:3d} train {np.mean(tl):.4f} val by lead group "
                     f"{' '.join(f'{v:.4f}' for v in vls)} {marks}")
             if bad >= self.cfg.patience:
                 log(f"  early stop at epoch {ep}")
                 break
-        log(f"  best epoch by lead: {best_ep.tolist()}")
-        self.lead_states = states
-        self.lead_best_epoch = best_ep.tolist()
-        return {"best_val": best.tolist(), "best_epoch": best_ep.tolist(), "history": hist}
+        group_of = {li: gi for gi, g in enumerate(groups) for li in g}
+        lead_ep = [int(best_ep[group_of[li]]) for li in range(n_leads)]
+        log(f"  best epoch by lead: {lead_ep}")
+        self.lead_states = [states[group_of[li]] for li in range(n_leads)]
+        self.lead_best_epoch = lead_ep
+        return {"best_val": best.tolist(), "best_epoch": lead_ep, "history": hist}
 
     @torch.no_grad()
     def predict(self, gd: GraphData) -> np.ndarray:

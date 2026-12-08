@@ -1276,3 +1276,23 @@ per-lead loss). Days 0-1 move in opposite directions on the two folds. Hidden-mo
 runs not made (primary test failed, as fixed above). The code stays on branch
 `conrad/b15-lead-stop-code`; main is unchanged.
 ACCEPTANCE: FAIL b15_leadstop, inner_b15_leadstop: no dev lead 1-2 interval below 0 (lead 2 -0.31 to +0.08); inner lead 3 worse with its interval above 0 (+0.08, +0.30).
+
+### V2, written after seeing V1 and before running it: pooled stopping epochs (`--lead-groups "0,1;2,3"`)
+
+V1 found that days 2-3 prefer earlier weights, and day 2 improved on both folds, but
+each lead chose its epoch on its own validation loss, and inner day 3 (epochs 8-24)
+got worse. One season of validation rows per lead is a noisy basis for a choice.
+Hypothesis: choosing one epoch for days 0-1 on their pooled validation loss and one for
+days 2-3 on theirs keeps the day 2-3 gain from earlier weights while halving the number
+of choices and pooling the rows each choice rests on, so inner day 3 should no longer
+get worse and days 0-1 should stay close to the current single epoch. Caveat written
+now: this variant was designed after seeing V1's numbers on both folds, so a pass is
+weaker evidence than a first try and the final test is the only clean check.
+
+Fixed before any run (one variant only): code = V1's code plus `--lead-groups` (pooled
+validation loss = summed loss over the group's targets divided by their count; the
+training steps are unchanged), committed with this text before the run. Runs
+`b15_leadgrp`, `inner_b15_leadgrp` against the same baselines `base_20261208`,
+`inner_base_20261208`; all `--no-gbm --no-ablation`, seeds 0-4. Hidden-monitor pair
+(`base_20261208_holdout`, `b15_leadgrp_holdout`) only if the primary test passes on
+both folds. Same acceptance rule.

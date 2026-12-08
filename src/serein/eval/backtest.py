@@ -80,6 +80,13 @@ def _git_rev() -> str:
     return rev + (" + uncommitted changes" if _code_is_dirty() else "")
 
 
+def _lead_groups(text: str | None) -> tuple[tuple[int, ...], ...] | None:
+    """'0,1;2,3' -> ((0, 1), (2, 3)); None or '' -> None (each lead alone)."""
+    if not text:
+        return None
+    return tuple(tuple(int(v) for v in part.split(",")) for part in text.split(";"))
+
+
 def _rows_from_graph(q_tn: np.ndarray, gd, n_rows: int) -> np.ndarray:
     """[T,N,L,Q] -> [rows,L,Q] aligned with the source table."""
     out = np.full((n_rows,) + q_tn.shape[2:], np.nan, np.float32)
@@ -331,7 +338,9 @@ def run_backtest(study: Study, args) -> dict:
                               lr=getattr(args, "lr", 2e-3),
                               smoke_weight=getattr(args, "smoke_weight", 1.0),
                               history=history,
-                              lead_stop=bool(getattr(args, "lead_stop", False)))
+                              lead_stop=bool(getattr(args, "lead_stop", False)
+                                             or getattr(args, "lead_groups", None)),
+                              lead_groups=_lead_groups(getattr(args, "lead_groups", None)))
             log(f"\n## training {name} (seed {args.seed + k})")
             tr = Trainer(F, len(leads), g, gds["train"].feat_names, cfg)
             tr.fit(gds["train"], gds["val"], log=log)

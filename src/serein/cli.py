@@ -323,6 +323,9 @@ def main(argv=None):
     sp.add_argument("--lead-stop", action="store_true",
                     help="development: each lead keeps the epoch with its own best "
                          "validation loss (not exported)")
+    sp.add_argument("--lead-groups", default=None,
+                    help="development: lead stop with pooled groups, e.g. '0,1;2,3' "
+                         "(implies --lead-stop)")
     sp.set_defaults(fn=cmd_backtest)
 
     sp = sub.add_parser("map", help="forecast map for one day from a trained run")

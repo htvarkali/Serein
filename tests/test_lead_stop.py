@@ -67,3 +67,29 @@ def test_default_fit_has_no_lead_states():
     tr = _trainer(g, names, 3)
     tr.fit(gd, gd, log=lambda *a: None)
     assert getattr(tr, "lead_states", None) is None
+
+
+def test_lead_groups_share_one_epoch_chosen_on_their_pooled_loss():
+    g, gd, names = _toy(L=4)
+    tr = _trainer(g, names, 4, lead_stop=True, lead_groups=((0, 1), (2, 3)))
+    out = tr.fit(gd, gd, log=lambda *a: None)
+    ep = out["best_epoch"]
+    assert ep[0] == ep[1] and ep[2] == ep[3]
+    assert tr.lead_states[0] is tr.lead_states[1] and tr.lead_states[2] is tr.lead_states[3]
+    losses = np.array([h[2] for h in out["history"]])   # [epochs, leads], equal counts
+    assert ep[0] == int(losses[:, :2].mean(1).argmin())
+    assert ep[2] == int(losses[:, 2:].mean(1).argmin())
+
+
+def test_lead_groups_must_name_every_lead_once():
+    import pytest
+    g, gd, names = _toy()
+    tr = _trainer(g, names, 3, lead_stop=True, lead_groups=((0, 1), (1, 2)))
+    with pytest.raises(ValueError, match="every lead"):
+        tr.fit(gd, gd, log=lambda *a: None)
+
+
+def test_lead_groups_text():
+    from serein.eval.backtest import _lead_groups
+    assert _lead_groups("0,1;2,3") == ((0, 1), (2, 3))
+    assert _lead_groups(None) is None and _lead_groups("") is None

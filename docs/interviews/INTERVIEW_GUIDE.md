@@ -2,7 +2,8 @@
 
 Goal: 5+ parents of children with asthma, 2+ school nurses, 1+ pediatric clinician,
 by Dec 5 so findings land in Brief Q3 (Opportunity) and Q5 (Validation) before the
-final edit. 15 minutes each, phone or video. Two people per call when possible: one
+final edit. A word-for-word call script, with the reason for every question, is in
+[CALL_SCRIPT.md](CALL_SCRIPT.md). 15 minutes each, phone or video. Two people per call when possible: one
 asks, one takes notes.
 
 ## Rules (from docs/ETHICS.md and Conrad rules)

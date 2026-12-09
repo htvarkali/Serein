@@ -1330,3 +1330,51 @@ gain of V1 was within the noise of that choice. Hidden-monitor runs not made. Le
 is closed for B-15; the code stays on branch `conrad/b15-lead-stop-code`, main is
 unchanged.
 ACCEPTANCE: FAIL b15_leadgrp, inner_b15_leadgrp: no lead better on dev; inner lead 3 worse with its interval above 0 (+0.25, +0.67).
+
+## 2026-12-09 B-16: long-range message edges (`backtest --far-sectors 8`)
+
+Task B-16 (smoke-transport information HRRR lacks). Pre-registered before any run.
+
+What the graph can see today. Each monitor listens to its 10 nearest monitors within
+300 km. Measured on the 425 West monitors of the training table: the farthest of those
+10 neighbors is a median 72 km away (10th-90th percentile 35-123 km), so after the two
+message-passing layers a monitor hears from about 150 km at most. Smoke moves 300-800 km
+in a day at common transport winds, so the readings, NOAA forecasts and fire inputs of
+the monitors that smoke will cross on its way to a site in 2-3 days are mostly outside
+what the network can see. Earlier B-16 tries added hand-made upwind features (HMS smoke
+50-300 km upwind, 2026-12-01; fire inputs within 250 km); none let the network read
+the full input vector of a distant monitor, with the wind on that edge.
+
+Change (opt-in, default off, so the default run is unchanged): `--far-sectors 8` adds,
+for each monitor, one extra incoming edge from the nearest monitor in each of 8 compass
+sectors (45 degrees each) between 250 and 800 km away, skipping pairs already linked.
+On the West monitors this adds 2,354 edges to the 4,250 near ones (3-8 per monitor,
+median 6; far-edge distance median 266 km, 10th-90th percentile 252-379 km), so two
+layers reach about 500 km. Edge features use the existing formula (distance over
+300 km, log distance, bearing) and the existing wind terms, so attention can tell far
+from near edges and upwind from downwind. Only message passing uses the far edges: the
+neighbor-based base forecast (masked sensors, hidden monitors) and the trees keep the
+near graph. With the flag the run is scored but writes no model export, because
+inference builds the near graph only; a PASS would need export support before merging.
+Tests: `tests/test_far_edges.py`.
+
+Hypothesis: with distant monitors' inputs in view, days 2-3 improve (the lead-time
+range where transport from 250-800 km matters), day 1 a little, day 0 about unchanged.
+Expected size: a few percent at days 2-3 if any. Honest prior: modest. The upwind HMS
+feature failed, AQM and CAMS already model transport, and more edges add attention
+noise on two training seasons; dev and the inner fold have disagreed on most small
+input changes in this record.
+
+Fixed before any run (one variant only, no tuning of the band or sector count):
+
+- Code: today's main plus `--far-sectors` (this commit).
+- Tables: the provided ones (`train`, `calibrate` dev; `train_y2021`,
+  `calibrate_y2022` inner fold).
+- Baselines `base_20261209`, `inner_base_20261209` on this commit with the flag off;
+  they must reproduce `base_20261208` and `inner_base_20261208` exactly.
+- Variant runs `b16_far`, `inner_b16_far` with `--far-sectors 8`. All runs
+  `--no-gbm --no-ablation`, seeds 0-4, every other setting default.
+- Hidden-monitor pair (`base_20261209_holdout`, `b16_far_holdout`, `--holdout-sites 0.2
+  --no-gbm --no-ablation`) only if the primary test passes on both folds.
+- Same acceptance rule as at the top of this file; comparison with
+  `scripts/compare_runs.py` (day-block bootstrap, 1000 resamples).

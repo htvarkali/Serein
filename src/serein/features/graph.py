@@ -65,6 +65,51 @@ def build_knn_graph(lat, lon, k: int = 10, max_km: float = 300.0) -> Graph:
     return Graph(src, dst, d, b, attr.astype(np.float32))
 
 
+def add_far_edges(g: Graph, lat, lon, sectors: int = 8, min_km: float = 150.0,
+                  max_km: float = 800.0, norm_km: float = 300.0) -> Graph:
+    """Message graph = ``g`` plus long-range edges (development option, B-16).
+
+    The k-nearest graph reaches a median of about 70 km in the West, so two rounds of
+    message passing see about 150 km, while smoke can travel 300-800 km in a day.
+    For each node, the nearest monitor in each of ``sectors`` compass sectors (by
+    direction from the node to the monitor) between ``min_km`` and ``max_km`` sends
+    it an extra message. Edges already in ``g`` are not repeated. Edge features use
+    the same formula as ``build_knn_graph`` with ``norm_km`` (the near graph's
+    ``max_km``), so the near edges keep their features exactly.
+    """
+    if not isinstance(sectors, (int, np.integer)) or sectors < 1:
+        raise ValueError("sectors must be a positive integer")
+    if not (np.isfinite(min_km) and np.isfinite(max_km) and 0 <= min_km < max_km):
+        raise ValueError("need finite 0 <= min_km < max_km")
+    lat, lon = np.asarray(lat, float), np.asarray(lon, float)
+    n = len(lat)
+    have = set(zip(g.src.tolist(), g.dst.tolist()))
+    src, dst = [], []
+    for i in range(n):
+        d = haversine_km(lat, lon, np.full(n, lat[i]), np.full(n, lon[i]))
+        # direction from node i to monitor j, 0 = north, clockwise
+        b = np.mod(bearing_rad(np.full(n, lat[i]), np.full(n, lon[i]), lat, lon), 2 * np.pi)
+        sec = np.minimum((b / (2 * np.pi) * sectors).astype(int), sectors - 1)
+        ok = (d >= min_km) & (d <= max_km)
+        ok[i] = False
+        for s in range(sectors):
+            cand = np.where(ok & (sec == s))[0]
+            if len(cand):
+                j = int(cand[np.argmin(d[cand])])
+                if (j, i) not in have:
+                    src.append(j)
+                    dst.append(i)
+    if not src:
+        return g
+    src, dst = np.array(src, dtype=np.int64), np.array(dst, dtype=np.int64)
+    d = haversine_km(lat[src], lon[src], lat[dst], lon[dst])
+    b = bearing_rad(lat[src], lon[src], lat[dst], lon[dst])
+    attr = np.stack([d / norm_km, np.log1p(d) / np.log1p(norm_km), np.sin(b), np.cos(b)], 1)
+    return Graph(np.concatenate([g.src, src]), np.concatenate([g.dst, dst]),
+                 np.concatenate([g.dist_km, d]), np.concatenate([g.bearing, b]),
+                 np.concatenate([g.edge_attr, attr.astype(np.float32)]))
+
+
 def idw_neighbor_mean(values: np.ndarray, g: Graph, power: float = 1.0) -> np.ndarray:
     """Inverse-distance-weighted mean of neighbors' values (NaN-aware).
 

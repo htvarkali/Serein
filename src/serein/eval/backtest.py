@@ -29,7 +29,7 @@ from serein.eval.metrics import (
     interval_metrics,
     point_metrics,
 )
-from serein.features.graph import build_knn_graph, idw_neighbor_mean
+from serein.features.graph import add_far_edges, build_knn_graph, idw_neighbor_mean
 from serein.features.prepare import (
     Prep,
     history_from,
@@ -241,6 +241,17 @@ def run_backtest(study: Study, args) -> dict:
     g = build_knn_graph(pts.loc[node_ids, "lat"], pts.loc[node_ids, "lon"],
                         k=study.raw["graph"]["k_neighbors"], max_km=study.raw["graph"]["max_km"])
     log(f"graph: {len(node_ids)} nodes, {g.n_edges} edges")
+    # Long-range edges (development option, B-16): only message passing uses them;
+    # the neighbor-based base forecast and the trees keep the near graph.
+    far_sectors = int(getattr(args, "far_sectors", 0) or 0)
+    g_msg = g
+    if far_sectors > 0:
+        g_msg = add_far_edges(g, pts.loc[node_ids, "lat"].to_numpy(),
+                              pts.loc[node_ids, "lon"].to_numpy(), sectors=far_sectors,
+                              min_km=250.0, max_km=800.0,
+                              norm_km=study.raw["graph"]["max_km"])
+        log(f"far edges: {g_msg.n_edges - g.n_edges} added ({far_sectors} sectors, 250-800 km); "
+            f"message graph {g_msg.n_edges} edges")
 
     # Leave-sites-out (B-7b): pick the hidden monitors before anything is fitted, so
     # their readings never enter the scaling statistics or climatologies either.
@@ -332,7 +343,7 @@ def run_backtest(study: Study, args) -> dict:
                               smoke_weight=getattr(args, "smoke_weight", 1.0),
                               history=history)
             log(f"\n## training {name} (seed {args.seed + k})")
-            tr = Trainer(F, len(leads), g, gds["train"].feat_names, cfg)
+            tr = Trainer(F, len(leads), g_msg, gds["train"].feat_names, cfg)
             tr.fit(gds["train"], gds["val"], log=log)
             qc_list.append(_rows_from_graph(tr.predict(gds["conf"]), gds["conf"], len(conf)))
             qt_list.append(_rows_from_graph(tr.predict(gds["test"]), gds["test"], len(test)))
@@ -351,7 +362,11 @@ def run_backtest(study: Study, args) -> dict:
             q_conf_cal = calibrate_quantiles(q_conf, cqr, QUANTILES)
         preds_q[name], levels[name] = q_test, QUANTILES
         cqr_store[name] = {f"{k[0]}_{k[1]}": v for k, v in cqr.qhat.items()}
-        if name == "smokecast":
+        if name == "smokecast" and far_sectors > 0:
+            # Inference builds the near graph only, so a model trained with far edges
+            # is scored here but not saved for maps or live use.
+            log("far edges: model export skipped (development option)")
+        elif name == "smokecast":
             from serein.models.infer import save_artifacts
             save_artifacts(out_dir, prep, node_ids, F, leads, cfg, cqr, states,
                            seeds=[args.seed + k for k in range(n_seeds)])

@@ -320,6 +320,10 @@ def main(argv=None):
                     help="days of inputs each sensor reads (1 = today only)")
     sp.add_argument("--smoke-weight", type=float, default=6.0,
                     help="loss weight for days >= 35.5 ug/m3 (1 = none)")
+    sp.add_argument("--far-sectors", type=int, default=0,
+                    help="development option (B-16): also pass messages from the nearest "
+                         "monitor 250-800 km away in each of this many compass sectors "
+                         "(0 = off; scored only, no model export)")
     sp.set_defaults(fn=cmd_backtest)
 
     sp = sub.add_parser("map", help="forecast map for one day from a trained run")

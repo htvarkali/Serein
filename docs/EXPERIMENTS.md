@@ -1416,3 +1416,38 @@ hand-made upwind features (2026-12-01). Hidden-monitor runs not made (primary te
 failed, as fixed above). The code stays on branch `conrad/b16-far-edges-code`; main is
 unchanged.
 ACCEPTANCE: FAIL b16_far, inner_b16_far: no lead better with its interval below 0; worse at 7 of 8 lead-fold cells (dev day 2 +0.20, inner day 3 +0.30, intervals straddle 0).
+
+## 2026-12-10 B-15 and B-16: how far the scores move when only the training seeds change
+
+Measurement, not a model change: no code, configs or tables change.
+
+Why. Every B-15 and B-16 try so far failed, and the folds often disagreed. Two records
+hint that part of the movement is training noise rather than the change: 10 seeds
+instead of 5 (2026-11-25, same model) made inner days 1-3 worse with intervals above 0,
+and `--carry-aqm` (2026-12-07) moved dev day 2 with its interval above 0 although only
+day 3's base forecast changed. The acceptance rule's interval resamples days of the
+scoring season but keeps the trained models fixed, so it does not include the spread
+between two trainings of the same model with different random seeds. This run measures
+that spread directly.
+
+Design, fixed before any run:
+
+- Code: today's main (d0072ec), the provided tables (`train`, `calibrate` dev;
+  `train_y2021`, `calibrate_y2022` inner fold), all runs `--no-gbm --no-ablation`,
+  5 seeds, every other setting default.
+- Baselines `base_20261210`, `inner_base_20261210` (seeds 0-4); they must reproduce
+  `base_20261209` and `inner_base_20261209` exactly.
+- Null runs, the same model with other seeds: `null_s5`, `inner_null_s5` (`--seed 5`,
+  seeds 5-9) and `null_s10`, `inner_null_s10` (`--seed 10`, seeds 10-14).
+- Compare with `scripts/compare_runs.py` (day-block bootstrap, 1000 resamples): each
+  null run against the baseline, and `null_s10` against `null_s5`, on both folds.
+  That is 3 pairs x 4 leads x 2 folds = 24 lead-fold cells of a change that does
+  nothing.
+
+Expectation. If the day bootstrap covered all the noise, about 1 in 20 cells would
+have an interval clear of 0. Reading fixed in advance: if 3 or more of the 24 cells
+have an interval clear of 0, or any pair would have passed or failed the acceptance
+rule's primary test on its own, the rule's interval understates the uncertainty and
+earlier one-fold "worse with interval above 0" results of a similar size may be seed
+noise. The spread of the three ensembles' RMSE per lead is reported as the seed-noise
+band to read earlier results against.

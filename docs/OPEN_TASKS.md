@@ -2,7 +2,7 @@
 
 Every row still Open, In progress or Blocked on the README task board, with what is
 stopping it and the next step. The README board stays the official record; this page is
-for planning the next five weeks. Dates: financial aid **Dec 3**, protocol freeze
+for planning the next five weeks. S-1 is done (Lean Canvas submitted, category Health) and the team pays the fee by Jan 7 without financial aid (both 2026-12-09). Dates: protocol freeze
 **Dec 17**, team target **Jan 1**, Innovation Stage due **Jan 7, 2027**.
 
 Who can do it: **Team** = a decision or fact only the team has; **Data PC** = needs the
@@ -13,8 +13,6 @@ done from a laptop with the repo.
 
 | When | Task | What is left | Who | Next step |
 |---|---|---|---|---|
-| **Dec 3** | S-11 | Financial aid form (one per team, Microsoft Form linked from Conrad's "Financial aid closes" page; results by Dec 17). Page 2 asks: contact (a team member, not a coach), city, state, country, school, category, team name, **Team ID**, number of members, whether we competed before | Team | Pick the contact, copy the Team ID from the portal, agree the need statement, submit by 8:59 pm Pacific |
-| **Now** | S-1 | Confirm the Lean Canvas was submitted on Oct 29, and the category | Team | Log in to the Award Force portal; screenshot it. Needed for the aid form's "Category" too |
 | **Nov 30** | E-1 | Interviews: nobody contacted yet | Team | Monday send list in [OUTREACH_TARGETS.md](interviews/OUTREACH_TARGETS.md); needs a coach copied first |
 | **Dec 17** | D-4 ⭐ | Freeze the protocol. First decide code review item 1 (fire timing) | Team, then Data PC if option B | [Freeze checklist](drafts/freeze_checklist.md) |
 | after D-4 | D-5 ⭐ | Final test, once | Data PC | The five steps in protocol section 6 |
@@ -55,7 +53,7 @@ done from a laptop with the repo.
 | D-3 | Decide whether to send the PurpleAir research-access request | Team decision; [draft](drafts/purpleair_data_request.md) |
 | B-15 | Peaks under-predicted at days 2-3; seven approaches have failed, the latest two on Nov 28-29 (ECMWF CAMS as an input, a fitted correction of the point forecast) | Only before the freeze, and only under the acceptance rule in `docs/EXPERIMENTS.md` |
 | B-16 | Smoke-transport features | Same |
-| W-8 | The live map should show each day's chance, warning and low-confidence flag. The live file of Nov 27 has none of them: the live model `west_us_live_v1` was trained on 2026-11-22, before the backtest started saving `prob_recal.json`, `warn_cutoffs.json` and `flag_width.json` | On the Data PC, two commands (added 2026-11-27, nothing is retrained): `uv run python -m serein.eval.run_settings --run west_us_dev --check` must print "identical" three times; then `uv run python -m serein.eval.run_settings --run west_us_live_v1`. The next daily job adds the values to the site |
+| W-8 | Done on the data side 2026-12-09: `west_us_live_v1` has the three files and the daily runner now passes `--run-dir` from the main repo (its live-map worktree has no `outputs/`, so the values were always left out). Next: confirm the first daily `live.json` after Dec 9 has `p_usg`, `warn` and `low_conf`; decide whether the low-confidence badge should use a cut-off fitted for unmonitored places, since it is on for most map points | Check the next live file |
 | W-11 | Daily live update | Working: the job pushed new forecasts on Nov 25, 26 and 27 |
 | W-17 | Estimated smoke at schools, hospitals, farms and work sites | School and hospital location files built from NCES EDGE 2023-24 and HIFLD Next v1.1.0. Turn on Population overlay to see the counts by hour. Farms and work sites remain open. |
 | W-10 | 3D buildings: photorealistic cities not checked | Low priority; check once on a desktop browser |

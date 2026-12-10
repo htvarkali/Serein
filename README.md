@@ -320,7 +320,7 @@ Official 2026-27 Conrad dates ([Student Guide](https://conrad.spacecenter.org/wp
 
 **Status key:** **Done** = finished and merged · **In progress** = claimed, being worked on · **Open** = free to claim · **Blocked** = waiting on something outside the repo. ⭐ = on the critical path for the headline result. **(non-code)** = needs a person, not code.
 
-### Summary: what is left (recounted from the rows below, 2026-11-27)
+### Summary: what is left (recounted from the rows below, 2026-12-09)
 
 Who does what next, with deadlines: [docs/OPEN_TASKS.md](docs/OPEN_TASKS.md).
 
@@ -331,7 +331,7 @@ Who does what next, with deadlines: [docs/OPEN_TASKS.md](docs/OPEN_TASKS.md).
 | C: AirPlan (Model 2) | 10 | 0 | 3 | 0 |
 | D: Proof & science | 9 | 0 | 3 | 1 |
 | E: Product & pitch | 4 | 3 | 4 | 0 |
-| S: Submission (Conrad) | 2 | 4 | 5 | 0 |
+| S: Submission (Conrad) | 3 | 4 | 4 | 0 |
 | W: Smoke World | 15 | 4 | 1 | 0 |
 | Q: Code quality | 9 | 0 | 0 | 0 |
 
@@ -339,11 +339,10 @@ The `htvarkali` items (A-12, B-12b, Q-8, Q-9) were merged in PR #2 on 2026-11-04
 checked against main on 2026-11-23.
 
 **Most urgent open work, in order:**
-1. S-1 Confirm in the Conrad portal that the Lean Canvas was submitted (due Oct 29) and which category was chosen. If it was not submitted, the entry cannot compete. Also S-11: Conrad financial aid applications for the $499 fee close **December 3, 2026**.
+1. D-4, D-5, D-6b ⭐ Freeze the protocol by **Dec 17**, then run the final test and the transfer test once. (S-1 is done: Lean Canvas submitted, category Health. S-11: the team pays the $499 fee by Jan 7; no financial aid.)
 2. S-3 to S-6 Finish the Innovation Brief: every `[TEAM: ...]` slot in [docs/drafts/innovation_brief.md](docs/drafts/innovation_brief.md). All ten sections are drafted and within their word limits as of 2026-11-27 (`python3 scripts/check_brief.py`); what is left is facts only the team has (interviews, clinician review, advisor, Jagath's role) and the final-test numbers.
 3. S-8 Website team section and contact line. S-9 the 3-5 minute video.
-4. D-4, D-5, D-6b ⭐ Freeze the protocol, then run the final test and the transfer test once.
-5. C-8 One clinician review and E-1 interviews: the strongest outside evidence a judge can see.
+4. C-8 One clinician review and E-1 interviews: the strongest outside evidence a judge can see.
 
 ### A: Data pipeline
 | ID | Task | Status | Owner | Date |
@@ -458,7 +457,7 @@ Both workflows are development diagnostics.
 ### S: Submission (Conrad Innovation Stage, due 2027-01-07, internal target 2027-01-01)
 | ID | Task | Status | Owner | Date |
 |---|---|---|---|---|
-| S-1 | **(non-code)** Confirm the Lean Canvas was submitted on Oct 29 and which category was chosen | Open | | |
+| S-1 | **(non-code)** Confirm the Lean Canvas was submitted on Oct 29 and which category was chosen. Confirmed by the team 2026-12-09: submitted, category Health | Done | Aadi-Tiwari | 2026-12-09 |
 | S-2 | Brief first draft with all 10 questions and dev numbers: [docs/drafts/innovation_brief.md](docs/drafts/innovation_brief.md) | Done | Aadi-Tiwari | 2026-11-01 |
 | S-3 | **(non-code)** Brief Q2 Team: names, grades, roles, advisor. Names, grades, school and four roles written 2026-11-23; Jagath's role and the advisor are left | In progress | Aadi-Tiwari | 2026-11-23 |
 | S-4 | **(non-code)** Brief Q3 and Q5: add interview findings (E-1) and expert feedback (C-8) | Open | | |
@@ -468,7 +467,7 @@ Both workflows are development diagnostics.
 | S-8 | **(non-code)** [Website on GitHub Pages](https://htvarkali.github.io/Serein/). Rebuilt 2026-11-23 as one React and shadcn/ui app (`website-src/`) in the original page structure: Home, SmokeCast (results, August 2023 replay), Smoke World (3D, hour by hour), AirPlan (live plans, breathing rates), Data and methods; team section included. A dedicated contact address is still pending. 2026-11-27: the AirPlan page now has a section on the per-child plan, labelled as tested on simulated children (website check H1). | In progress | Aadi-Tiwari | 2026-11-23 |
 | S-9 | **(non-code)** 3-5 minute video: the problem, the app map, the backtest chart, a plan being generated. YouTube/Vimeo link + MP4 under 800 MB. Graphics ready in [docs/video/](docs/video/README.md) (2026-11-27) | Open | | |
 | S-10 | **(non-code)** Reference list and up to 2 attachments (backtest figure, map or app screenshot) ([draft](docs/drafts/references_DRAFT.md)). Draft 3 (2026-11-23): all 61 references checked, titles, DOIs and dead links fixed. 2026-11-25: 4 open items settled and entries 58 to 66 added; left is 1 [TEAM] item, the list of AI tools that Conrad's rules require us to cite (fill-in template added 2026-11-27; the CDC control definition was settled 2026-11-27, entry A6a) and the 2 attachments (best after the final test) | In progress | AbhinavGGarg | 2026-11-08 |
-| S-11 | **(non-code)** Pay the $499 fee or apply for financial aid (applications close 2026-12-03); submit everything in the portal | Open | | |
+| S-11 | **(non-code)** Pay the $499 fee and submit everything in the portal by 2027-01-07. The team decided 2026-12-09 not to apply for financial aid and to pay the fee | Open | | |
 
 ### W: Smoke World (3D, hour by hour; plan in [docs/SMOKE_WORLD_PLAN.md](docs/SMOKE_WORLD_PLAN.md))
 | ID | Task | Status | Owner | Date |
@@ -480,7 +479,7 @@ Both workflows are development diagnostics.
 | W-5 | Time controls: play, pause, speed, hour 0-72 slider, local date and time on screen | Done | Aadi-Tiwari | 2026-11-23 |
 | W-6 | Moving wind arrows; stop after hour 48 where NOAA's wind forecast ends, with a note | Done | Aadi-Tiwari | 2026-11-23 |
 | W-7 | Fire points sized by fire strength | Done | Aadi-Tiwari | 2026-11-23 |
-| W-8 | Click anywhere: that place's 72-hour smoke curve, chance of unhealthy air, confidence flag and advice (smoke curve, advice and a breathing-dose panel done 2026-11-23. 2026-11-26: `serein.world` now adds each day's calibrated chance of a USG day, the scored warning and the low-confidence flag, using the same rules as `serein.crew`, and the map and AirPlan cards show them. They appear only when `outputs/backtest/<run>/` has `prob_recal.json`, `warn_cutoffs.json` and `flag_width.json`, so the next daily run on the machine with the trained model adds them. To add them to the August 2023 example: `uv run python -m serein.world --daily-only --forecast app/sample/forecast_20230818.parquet --out website-src/public/data/aug2023.json`, then rebuild. 2026-11-27: the live file of Nov 27 still has none of them because `west_us_live_v1` predates those files; `python -m serein.eval.run_settings --run west_us_live_v1` now rebuilds them from that run's own calibration rows without retraining (first `--run west_us_dev --check`, which must say identical); see [open tasks](docs/OPEN_TASKS.md)) | In progress | Aadi-Tiwari, AbhinavGGarg | 2026-11-26 |
+| W-8 | Click anywhere: that place's 72-hour smoke curve, chance of unhealthy air, confidence flag and advice (smoke curve, advice and a breathing-dose panel done 2026-11-23. 2026-11-26: `serein.world` now adds each day's calibrated chance of a USG day, the scored warning and the low-confidence flag, using the same rules as `serein.crew`, and the map and AirPlan cards show them. They appear only when `outputs/backtest/<run>/` has `prob_recal.json`, `warn_cutoffs.json` and `flag_width.json`, so the next daily run on the machine with the trained model adds them. To add them to the August 2023 example: `uv run python -m serein.world --daily-only --forecast app/sample/forecast_20230818.parquet --out website-src/public/data/aug2023.json`, then rebuild. 2026-11-27: the live file of Nov 27 still has none of them because `west_us_live_v1` predates those files; `python -m serein.eval.run_settings --run west_us_live_v1` now rebuilds them from that run's own calibration rows without retraining (first `--run west_us_dev --check`, which must say identical); see [open tasks](docs/OPEN_TASKS.md). 2026-12-09: the three files are now in `west_us_live_v1`. The check ran on `west_us_base_20261209` (the local `west_us_dev` is a Nov 1 single-member export without them): warning cut-offs identical, the other two equal up to float rounding (largest difference 7e-7, GPU training vs. CPU rebuild), so `--check` now accepts rounding-level gaps. The daily map step also looked for the run inside its own worktree, which has no `outputs/`, so it had always left the values out; the runner now passes the main repo's run folder. A test export of the Dec 9 forecast has all three values. Note: the low-confidence flag is set for 80-93% of map points in December and 44-58% on Aug 18, 2023, because the 10% cut-off comes from monitor calibration rows and most map points have no monitor) | In progress | Aadi-Tiwari, AbhinavGGarg | 2026-12-09 |
 | W-9 | Switch between NOAA's raw forecast and Serein's corrected one | Done | Aadi-Tiwari | 2026-11-23 |
 | W-10 | 3D buildings when zoomed into a town (OpenStreetMap / Microsoft footprints) (OpenStreetMap buildings from zoom 13; photorealistic cities not checked yet) | In progress | Aadi-Tiwari | 2026-11-23 |
 | W-11 | Daily live update: the scheduled job rebuilds the world data each morning (set up 2026-11-23: the runner pushes only `website/data/live.json` and its source copy after the 11:45 forecast; the job pushed new forecasts on 2026-11-25, 11-26 and 11-27) | Done | Aadi-Tiwari | 2026-11-27 |

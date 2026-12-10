@@ -65,6 +65,31 @@ def test_command_checks_then_writes_missing_files(trained_run, capsys):
         assert json.loads((run / name).read_text()) == json.loads(saved[name])
 
 
+def test_check_tolerates_rounding_but_not_real_changes(trained_run, capsys):
+    run, _ = trained_run
+    path = run / "flag_width.json"
+    saved = json.loads(path.read_text())
+    nudged = json.loads(json.dumps(saved))
+    nudged["log_width"]["0"] += 1e-7
+    path.write_text(json.dumps(nudged))
+    with pytest.raises(SystemExit) as done:
+        run_settings.main(["--run", run.name, "--check"])
+    assert done.value.code == 0
+    assert "same up to rounding" in capsys.readouterr().out
+    nudged["log_width"]["0"] += 0.01
+    path.write_text(json.dumps(nudged))
+    with pytest.raises(SystemExit) as done:
+        run_settings.main(["--run", run.name, "--check"])
+    assert done.value.code == 1
+    assert "DIFFERENT" in capsys.readouterr().out
+
+
+def test_largest_difference_flags_shape_changes():
+    assert run_settings.largest_difference({"x": [1, 2]}, {"x": [1, 2]}) == 0.0
+    assert run_settings.largest_difference({"x": [1, 2]}, {"x": [1, 2, 3]}) is None
+    assert run_settings.largest_difference({"x": 1}, {"y": 1}) is None
+
+
 def test_missing_run_is_refused(trained_run):
     with pytest.raises(SystemExit, match="no trained model"):
         run_settings.main(["--run", "does_not_exist"])

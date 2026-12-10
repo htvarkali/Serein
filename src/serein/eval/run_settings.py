@@ -13,8 +13,9 @@ saved model and calibration offsets on the same calibration rows the backtest us
 (even ISO weeks of the calibrate table for a development run, odd weeks for a final
 run), with the backtest's own functions. Nothing is retrained and no test season is read.
 
-    # check first on a run that already has the files: must say "identical"
-    uv run python -m serein.eval.run_settings --run west_us_dev --check
+    # check first on a recent all-monitor run that already has the files: each must say
+    # "identical" or "same up to rounding" (a GPU-trained run differs by about 1e-7)
+    uv run python -m serein.eval.run_settings --run west_us_base_20261209 --check
     # then write them for the live model
     uv run python -m serein.eval.run_settings --run west_us_live_v1
 
@@ -108,7 +109,30 @@ def rebuild(study, run_dir: Path, weeks: str = "even") -> dict[str, dict]:
     return settings(q, obs, leads)
 
 
+ROUNDING = 1e-5  # GPU training vs. CPU rebuild differ only in float32 rounding, about 1e-7
+
+
+def largest_difference(a, b) -> float | None:
+    """Largest absolute difference between two JSON values of the same shape, or None
+    when their structure, keys or lengths differ."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        if a.keys() != b.keys():
+            return None
+        parts = [largest_difference(a[k], b[k]) for k in a]
+    elif isinstance(a, list) and isinstance(b, list):
+        if len(a) != len(b):
+            return None
+        parts = [largest_difference(x, y) for x, y in zip(a, b)]
+    elif isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return abs(float(a) - float(b))
+    else:
+        return 0.0 if a == b else None
+    return None if any(p is None for p in parts) else max(parts, default=0.0)
+
+
 def compare(new: dict, run_dir: Path) -> bool:
+    """Print, per file, identical / same up to rounding / DIFFERENT; True if none differ.
+    A run trained on the GPU never matches the CPU rebuild bit for bit."""
     same = True
     for name, value in new.items():
         path = run_dir / name
@@ -117,9 +141,14 @@ def compare(new: dict, run_dir: Path) -> bool:
             same = False
             continue
         old = json.loads(path.read_text(encoding="utf-8"))
-        ok = old == json.loads(json.dumps(value))
-        print(f"  {name}: {'identical' if ok else 'DIFFERENT'}")
-        same &= ok
+        gap = largest_difference(old, json.loads(json.dumps(value)))
+        if gap == 0.0:
+            print(f"  {name}: identical")
+        elif gap is not None and gap <= ROUNDING:
+            print(f"  {name}: same up to rounding (largest difference {gap:.1e})")
+        else:
+            print(f"  {name}: DIFFERENT" + ("" if gap is None else f" (largest difference {gap:.1e})"))
+            same = False
     return same
 
 

@@ -1451,3 +1451,83 @@ rule's primary test on its own, the rule's interval understates the uncertainty 
 earlier one-fold "worse with interval above 0" results of a similar size may be seed
 noise. The spread of the three ensembles' RMSE per lead is reported as the seed-noise
 band to read earlier results against.
+
+Checks. All runs used code d18b43f (main d0072ec plus the pre-registration text; no
+code difference), clean. `inner_base_20261210` reproduces `inner_base_20261209` exactly
+(all 20 SmokeCast columns). `base_20261210` does not reproduce `base_20261209`: the
+provided dev tables `table_train` and `table_calibrate` were rewritten on 2026-12-09 at
+19:30, after that run, and are now identical, frame for frame, to `table_train_firelag3`
+and `table_calibrate_firelag3` (the 3-hour fire posting delay of 2026-11-30, option B of
+the freeze checklist); the main clone's `configs/west_us.yaml` has an uncommitted
+`fire_lag_hours: 3`. `base_20261210` is bit-identical to the 2026-11-30 run `firelag3`.
+The committed config still says 0. So the dev numbers here are on the fire-lag-3 tables
+and do not match the 4.36 / 7.78 / 9.72 / 11.58 of earlier records; the inner-fold
+tables are unchanged. For a null comparison this does not matter, since every dev run
+here uses the same tables. Added after seeing the pre-registered results (labelled as
+such): two more seed sets, `null_s15` / `inner_null_s15` (seeds 15-19) and `null_s20`
+/ `inner_null_s20` (seeds 20-24), to test whether seeds 0-4 are a lucky draw.
+
+Result, pre-registered pairs (RMSE, 95% day-bootstrap interval of the difference, same
+scoring rows as `scripts/compare_runs.py`; the `null_s5` dev intervals checked against
+that script):
+
+| Fold | Pair | Lead 0 | Lead 1 | Lead 2 | Lead 3 |
+|---|---|---|---|---|---|
+| dev | s5 vs s0 | 4.500 -> 4.481 (-0.13, +0.08) | 7.895 -> 7.944 (-0.19, +0.33) | 9.589 -> 9.813 (-0.03, +0.52) | 11.353 -> 11.554 (-0.005, +0.50) |
+| dev | s10 vs s0 | 4.500 -> 4.481 (-0.11, +0.09) | 7.895 -> 8.096 (+0.03, +0.41) | 9.589 -> 9.867 (+0.05, +0.49) | 11.353 -> 11.605 (+0.07, +0.45) |
+| dev | s10 vs s5 | 4.481 -> 4.481 (-0.10, +0.10) | 7.944 -> 8.096 (+0.02, +0.29) | 9.813 -> 9.867 (-0.11, +0.25) | 11.554 -> 11.605 (-0.17, +0.19) |
+| inner | s5 vs s0 | 4.040 -> 4.331 (+0.02, +0.52) | 6.463 -> 6.866 (+0.10, +0.80) | 8.034 -> 8.429 (+0.19, +0.65) | 10.439 -> 11.118 (+0.37, +1.06) |
+| inner | s10 vs s0 | 4.040 -> 4.107 (-0.04, +0.21) | 6.463 -> 6.611 (+0.003, +0.33) | 8.034 -> 8.398 (+0.12, +0.67) | 10.439 -> 10.716 (+0.09, +0.49) |
+| inner | s10 vs s5 | 4.331 -> 4.107 (-0.48, +0.04) | 6.866 -> 6.611 (-0.50, -0.05) | 8.429 -> 8.398 (-0.14, +0.08) | 11.118 -> 10.716 (-0.65, -0.22) |
+
+13 of the 24 cells have an interval clear of 0 (about 1 expected if the interval held
+all the noise), and `s10 vs s5` on the inner fold would pass the primary test (lead 1
+below 0, no lead above 0). By the reading fixed in advance, the rule's interval
+understates the uncertainty.
+
+All five seed sets (the two added ones included), RMSE per lead (lowest to highest,
+spread as a share of the mean, standard deviation across the five ensembles):
+
+| Lead | Dev | Inner |
+|---|---|---|
+| 0 | 4.48-4.60 (2.6%, sd 0.05) | 4.04-4.33 (6.9%, sd 0.13) |
+| 1 | 7.90-8.10 (2.5%, sd 0.09) | 6.39-6.87 (7.3%, sd 0.19) |
+| 2 | 9.59-9.87 (2.9%, sd 0.12) | 7.74-8.43 (8.5%, sd 0.32) |
+| 3 | 11.35-11.62 (2.3%, sd 0.11) | 9.87-11.12 (11.9%, sd 0.48) |
+
+Over all 10 pairs of the five seed sets (80 lead-fold cells), 34 intervals are clear of
+0. Read with either set as "new", 9 of the 20 orderings would pass the primary test on
+at least one fold, and one of them on both: seeds 0-4 as "new" against seeds 10-14 (dev
+lead 1 (-0.41, -0.03) and lead 2 (-0.49, -0.05); inner lead 1 (-0.33, -0.003) and lead 2
+(-0.67, -0.12); no lead worse on either fold). Coverage stayed 0.89-0.91 in all ten runs.
+On dev, seeds 0-4 give the lowest RMSE of the five at days 1-3; on the inner fold seeds
+15-19 and 20-24 beat them at days 2-3, so seeds 0-4 are not a lucky draw everywhere.
+They are the seeds earlier settings were chosen with on the dev weeks, which may explain
+the dev ordering; not tested.
+
+What this means for the B-15 and B-16 record. With one 5-seed ensemble per arm, the
+difference between two runs of the same model has a standard deviation of about 0.07-0.17
+µg/m³ on dev and 0.18-0.67 on the inner fold (sqrt(2) times the sd above), and the
+day-bootstrap interval does not include it. Most earlier tries moved RMSE by 1-4%,
+inside this band, so their "worse with interval above 0" failures on one fold (for
+example `--lead-stop` inner day 3 (+0.08, +0.30), one epoch per lead group inner day 3
+(+0.25, +0.67)) are not
+evidence that the change hurts, and equally none of them showed a gain larger than the
+noise at days 1-2. The one earlier lead-level gain larger than the whole dev seed spread
+(0.26) is CAMS at day 3 on dev (11.58 -> 11.19 and 11.09, runs `cams` and `cams2`,
+2026-11-28; the inner-fold
+gain is inside the inner spread); day 3 does not count in the primary test.
+
+Suggestion for the team, not applied (the acceptance rule and protocol are Aadi's and
+the team's to change): score each arm of a model comparison with at least three seed
+sets (15 seeds, trained as three separate 5-seed runs), and count a lead as better only
+when the mean difference is below 0 and larger than about twice the seed-to-seed sd of a
+difference, or bootstrap days and seed sets together. Before the final test, it may also
+be worth saying in the protocol that the final model's seeds 0-4 were fixed in advance,
+and that a different seed draw moves dev RMSE by about 2-3%.
+
+The provided dev tables now carry a 3-hour fire delay that the committed config does
+not; whoever rebuilt them should either commit the config change with its change-log
+row (freeze checklist item 1, option B) or rebuild the tables from the committed config.
+Not changed here.
+ACCEPTANCE: not a model change (measurement of training-seed noise; no code, configs or tables changed).

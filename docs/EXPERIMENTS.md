@@ -1579,3 +1579,48 @@ branch.
   2026-12-10 seed sd of a difference (dev 0.07-0.17, inner 0.18-0.67 µg/m³ by lead).
 - Also reported: hidden-monitor RMSE, smoke-day RMSE, USG CSI, 90% coverage, and the
   spread of the three seed sets in each arm.
+
+Checks. All 14 runs used code efdbead (this pre-registration plus the `--ema` option and
+its test), clean; that commit is kept on branch `conrad/b15-ema-code`, not on main.
+`base_20261211` and `inner_base_20261211` reproduce `base_20261210` and
+`inner_base_20261210` exactly (all 20 SmokeCast columns), so `--ema 0` is the current
+model. The dev tables are still the fire-lag-3 versions noted on 2026-12-10; every dev
+run here uses the same ones. Early stopping with the averaged weights: dev members
+stopped at epochs 48-66 (baseline 61-85), inner members at 43-46 (baseline 35-49).
+
+Result (RMSE, base -> new, 95% day-bootstrap interval of new - base, West EPA
+monitor-days, same rows as `scripts/compare_runs.py`):
+
+| Fold | Seeds | Lead 0 | Lead 1 | Lead 2 | Lead 3 |
+|---|---|---|---|---|---|
+| dev | 0-4 | 4.500 -> 4.467 (-0.18, +0.07) | 7.895 -> 8.055 (-0.02, +0.36) | 9.589 -> 9.693 (-0.05, +0.26) | 11.353 -> 11.366 (-0.08, +0.12) |
+| dev | 5-9 | 4.481 -> 4.488 (-0.05, +0.06) | 7.944 -> 7.961 (-0.04, +0.08) | 9.813 -> 9.808 (-0.12, +0.07) | 11.554 -> 11.451 (-0.27, +0.02) |
+| dev | 10-14 | 4.481 -> 4.606 (-0.03, +0.30) | 8.096 -> 8.150 (-0.10, +0.17) | 9.867 -> 9.767 (-0.31, +0.07) | 11.605 -> 11.383 (-0.48, -0.01) |
+| inner | 0-4 | 4.040 -> 4.686 (+0.18, +1.09) | 6.463 -> 6.616 (-0.09, +0.37) | 8.034 -> 7.951 (-0.26, +0.08) | 10.439 -> 10.104 (-0.56, -0.15) |
+| inner | 5-9 | 4.331 -> 4.525 (-0.00, +0.37) | 6.866 -> 6.665 (-0.63, +0.13) | 8.429 -> 8.200 (-0.47, -0.02) | 11.118 -> 10.514 (-1.00, -0.30) |
+| inner | 10-14 | 4.107 -> 4.471 (+0.02, +0.72) | 6.611 -> 6.697 (-0.13, +0.27) | 8.398 -> 8.168 (-0.51, +0.02) | 10.716 -> 10.418 (-0.49, -0.14) |
+| hidden (dev) | 0-4 | 5.072 -> 5.089 (-0.05, +0.08) | 7.957 -> 8.086 (-0.10, +0.31) | 9.643 -> 9.731 (-0.18, +0.32) | 11.335 -> 11.281 (-0.28, +0.13) |
+
+Mean of the three paired differences: dev +0.03 / +0.08 / +0.00 / -0.10, inner
++0.40 / +0.01 / -0.18 / -0.41 at leads 0-3.
+
+Primary test (seeds 0-4): no dev lead 1-2 interval below 0 (both above 0 in the point
+estimate), so it fails; the inner fold is worse at day 0 with its interval above 0
+(+0.18, +1.09). Smoke-day RMSE moves like the all-day RMSE (dev day 1 11.23 -> 11.47).
+USG CSI on dev is lower at days 1-3 with seeds 0-4 (0.537 -> 0.523, 0.462 -> 0.433,
+0.322 -> 0.296). 90% coverage 0.89-0.91 in every run. Hidden monitors: not better
+(days 1-2 higher, intervals straddle 0).
+
+What it shows, beyond the fail. (1) Day 3 is lower in 5 of 6 pairs and in all three
+inner pairs with intervals below 0 (mean -0.41 inner, -0.10 dev); inner day 2 is lower
+in all three pairs (mean -0.18). The pattern holds across seed sets, so it is likely
+real, but day 3 is outside the primary test and the dev days 1-2 show nothing. (2) Day 0
+gets worse, clearly on the inner fold (+0.19 to +0.65 in every pair): an average over
+the last ~100 steps blurs the sharpest, most input-driven forecast. (3) The spread
+between the three seed sets (highest minus lowest RMSE) is smaller with averaging in 7
+of 8 lead-fold cells: dev 0.02 / 0.20 / 0.28 / 0.25 -> 0.14 / 0.19 / 0.12 / 0.09,
+inner 0.29 / 0.40 / 0.40 / 0.68 -> 0.22 / 0.08 / 0.25 / 0.41; with three seed sets per
+arm this is a rough estimate. Averaging the weights may be worth combining with a
+separate day 2-3 network (2026-11-27) so day 0 keeps plain weights; not tried, and it
+would need its own pre-registration.
+ACCEPTANCE: FAIL ema99, inner_ema99 (with base_20261211, inner_base_20261211; seed sets 5 and 10 and the hidden-monitor pair as above): no dev lead 1-2 better; inner day 0 worse with its interval above 0 (+0.18, +1.09).

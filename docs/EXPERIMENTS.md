@@ -1531,3 +1531,51 @@ not; whoever rebuilt them should either commit the config change with its change
 row (freeze checklist item 1, option B) or rebuild the tables from the committed config.
 Not changed here.
 ACCEPTANCE: not a model change (measurement of training-seed noise; no code, configs or tables changed).
+
+## 2026-12-11 B-15: average each member's weights over recent training steps (`backtest --ema 0.99`)
+
+Written before any run.
+
+Why. The 2026-12-10 record found that a 5-seed ensemble's dev RMSE moves 2-3% (inner
+fold 7-12%) when only the training seeds change. Each member stops early: on the
+2026-12-09 baseline the best epochs were about 31-55 on dev and 5-19 on the inner fold
+(the stop epoch minus the patience of 30), when the cosine learning rate is still close
+to its 2e-3 start. The weights kept are one snapshot of a noisy optimisation path, so
+part of each member's error is variance from that snapshot. Days 2-3 have the weakest
+inputs, so their forecasts lean most on what the network learned and should be hit
+hardest by that variance.
+
+Change. `--ema D` (default 0 = off, today's model): after every optimiser step, keep an
+exponential moving average of the weights, `ema = D * ema + (1 - D) * weights`. Early
+stopping scores the averaged weights on the validation days, and the averaged weights
+of the best epoch are the member that is kept and exported. One value, chosen before
+any run: D = 0.99, an average over about the last 100 steps (about 2.6 epochs on dev,
+38 steps per epoch; about 5 epochs on the inner fold, 19 steps per epoch). Nothing else
+changes; with D = 0 the training loop is the current one.
+
+Expectation. RMSE lower at every lead by 1-3%, most at days 2-3, and a smaller spread
+between seed sets. Risk: averaged weights lag the raw ones, so the stopping epoch moves
+and the gain may be smaller than the seed noise.
+
+Design, fixed now. All runs `--no-gbm --no-ablation --seeds 5`, provided tables
+(`train`, `calibrate` dev; `train_y2021`, `calibrate_y2022` inner fold), code of this
+branch.
+
+- Baselines on today's code: `base_20261211` / `inner_base_20261211` (seeds 0-4), which
+  must reproduce `base_20261210` / `inner_base_20261210`, plus the same with `--seed 5`
+  (`base_s5_20261211`, `inner_base_s5_20261211`) and `--seed 10` (`base_s10_20261211`,
+  `inner_base_s10_20261211`).
+- New: `ema99`, `ema99_s5`, `ema99_s10` and the `inner_` versions, same seeds.
+- Hidden monitors: `holdout_base_20261211` and `holdout_ema99`
+  (`--holdout-sites 0.2 --no-gbm --no-ablation`).
+- Primary test exactly as the acceptance rule: `ema99` vs `base_20261211` with
+  `scripts/compare_runs.py` (1000 day-block resamples) on dev, and the inner fold
+  pair must also improve.
+- Stricter condition added because of the 2026-12-10 seed noise (fixed now, not after
+  the results): a lead that passes the primary test counts only if the new arm is also
+  lower at that lead in each of the three paired seed sets on both folds, and the
+  mean of the three paired differences is below 0 on both folds. No lead may be
+  higher in the mean of the three pairs on both folds by more than twice the
+  2026-12-10 seed sd of a difference (dev 0.07-0.17, inner 0.18-0.67 µg/m³ by lead).
+- Also reported: hidden-monitor RMSE, smoke-day RMSE, USG CSI, 90% coverage, and the
+  spread of the three seed sets in each arm.

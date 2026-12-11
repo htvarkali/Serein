@@ -330,7 +330,8 @@ def run_backtest(study: Study, args) -> dict:
                               weight_decay=getattr(args, "weight_decay", 1e-4),
                               lr=getattr(args, "lr", 2e-3),
                               smoke_weight=getattr(args, "smoke_weight", 1.0),
-                              history=history)
+                              history=history,
+                              ema=float(getattr(args, "ema", 0.0) or 0.0))
             log(f"\n## training {name} (seed {args.seed + k})")
             tr = Trainer(F, len(leads), g, gds["train"].feat_names, cfg)
             tr.fit(gds["train"], gds["val"], log=log)

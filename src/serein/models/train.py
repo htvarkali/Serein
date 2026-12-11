@@ -39,6 +39,10 @@ class TrainConfig:
     # the day-2 warning rate by 7 points. Costs ~1.8x training time.
     deterministic: bool = True
     history: int = 1            # days of inputs each sensor reads (1 = today only)
+    # Weight averaging (B-15 experiment, off by default): after every step keep
+    # ema = d * ema + (1 - d) * weights; early stopping scores and keeps the averaged
+    # weights. 0 = plain training (the current model).
+    ema: float = 0.0
 
 
 def _device():
@@ -128,6 +132,11 @@ class Trainer:
         sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=self.cfg.epochs)
         best, best_state, bad, hist = np.inf, None, 0, []
         T = len(train.days)
+        d = float(self.cfg.ema)
+        if not 0.0 <= d < 1.0:
+            raise ValueError(f"ema must be in [0, 1), got {d}")
+        ema = ({k: v.detach().clone() for k, v in self.model.state_dict().items()}
+               if d > 0 else None)
         for ep in range(self.cfg.epochs):
             self.model.train()
             perm = np.random.permutation(T)
@@ -143,14 +152,26 @@ class Trainer:
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
                 opt.step()
+                if ema is not None:
+                    with torch.no_grad():
+                        for k, v in self.model.state_dict().items():
+                            if v.dtype.is_floating_point:
+                                ema[k].mul_(d).add_(v, alpha=1.0 - d)
+                            else:
+                                ema[k].copy_(v)
                 tl.append(loss.item())
             sched.step()
+            if ema is not None:
+                raw = copy.deepcopy(self.model.state_dict())
+                self.model.load_state_dict(ema)
             vl = self.evaluate(val)
             hist.append((ep, float(np.mean(tl)), vl))
             if vl < best - 1e-5:
                 best, best_state, bad = vl, copy.deepcopy(self.model.state_dict()), 0
             else:
                 bad += 1
+            if ema is not None:
+                self.model.load_state_dict(raw)
             if ep % 10 == 0 or bad == 0:
                 log(f"  epoch {ep:3d} train {np.mean(tl):.4f} val {vl:.4f}{' *' if bad == 0 else ''}")
             if bad >= self.cfg.patience:

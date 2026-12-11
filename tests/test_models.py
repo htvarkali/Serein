@@ -132,3 +132,41 @@ def test_training_is_repeatable_with_the_same_seed():
         m.fit(gd, gd, log=lambda *a: None)
         outs.append(m.predict(gd))
     assert np.array_equal(outs[0], outs[1])
+
+
+def test_weight_averaging_is_repeatable_and_off_by_default():
+    """--ema (B-15 experiment): averaged weights are kept, the same seed gives the same
+    model, and ema=0 is the plain training loop."""
+    import pytest
+
+    from serein.features.graph import Graph
+    from serein.features.prepare import GraphData
+    from serein.models.train import TrainConfig, Trainer
+
+    rng = np.random.default_rng(1)
+    T, N, F, L, K = 24, 40, 6, 2, 4
+    src = np.concatenate([rng.choice(np.delete(np.arange(N), i), K, replace=False)
+                          for i in range(N)])
+    g = Graph(src=src, dst=np.repeat(np.arange(N), K), dist_km=rng.uniform(5, 99, N * K),
+              bearing=rng.uniform(0, 6.28, N * K),
+              edge_attr=rng.normal(size=(N * K, 4)).astype(np.float32))
+    X = rng.normal(size=(T, N, F)).astype(np.float32)
+    Y = (2.4 + 0.5 * X[..., :L]).astype(np.float32)
+    base = np.full((T, N, L), 2.4, np.float32)
+    wind = rng.normal(size=(T, N, 2)).astype(np.float32)
+    names = [f"f{i}" for i in range(F)]
+    gd = GraphData(list(range(T)), list(range(N)), X, Y, base, wind, names, np.zeros((T, N), int))
+
+    def run(**kw):
+        m = Trainer(F, L, g, names, TrainConfig(epochs=4, patience=10, hidden=16, heads=2,
+                                                batch_days=4, **kw))
+        m.fit(gd, gd, log=lambda *a: None)
+        return m.predict(gd)
+
+    plain, off = run(), run(ema=0.0)
+    assert np.array_equal(plain, off)
+    a, b = run(ema=0.9), run(ema=0.9)
+    assert np.array_equal(a, b)
+    assert not np.allclose(a, plain)
+    with pytest.raises(ValueError):
+        run(ema=1.0)

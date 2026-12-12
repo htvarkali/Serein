@@ -1665,3 +1665,69 @@ fire-lag-3 versions noted on 2026-12-10), `--no-gbm --no-ablation`, all else def
 - Reported next to it, not part of the rule: per lead and fold, mean and sd of the 15
   small ensembles' RMSE, the 3 large ones' RMSE, and how many of the 15 small ones the
   large ones beat.
+
+Checks. All 26 runs used code 1fae74a (the text above; no code difference from main
+655ba2b). `base_20261212` and `inner_base_20261212` reproduce the 2026-12-11 baselines
+exactly. The log-space average of the five saved 5-seed forecasts for seeds 0-24 equals
+`ens25` / `inner_ens25` to within 0.0003 µg/m³, except on 61 forecasts where one set's
+median was cut at 0 (largest gap 0.03), so the same average can be used for seeds 25-49
+and 50-74.
+
+Primary test (RMSE 5 -> 25 seeds, 95% day-bootstrap interval of new - current):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval | Hidden monitors (dev) | Hidden interval |
+|---|---|---|---|---|---|---|
+| 0 | 4.500 -> 4.481 | (-0.11, +0.06) | 4.040 -> 4.143 | (-0.05, +0.22) | 6.940 -> 6.878 | (-0.14, +0.02) |
+| 1 | 7.895 -> 7.948 | (-0.08, +0.22) | 6.463 -> 6.505 | (-0.04, +0.13) | 8.469 -> 8.549 | (-0.02, +0.20) |
+| 2 | 9.589 -> 9.686 | (-0.08, +0.27) | 8.034 -> 8.004 | (-0.12, +0.07) | 10.006 -> 10.049 | (-0.10, +0.24) |
+| 3 | 11.353 -> 11.474 | (+0.005, +0.24) | 10.439 -> 10.367 | (-0.17, +0.02) | 11.333 -> 11.491 | (-0.12, +0.50) |
+
+Smoke-day RMSE: dev 6.55 / 11.23 / 13.63 / 16.36 -> 6.52 / 11.31 / 13.81 / 16.56; inner
+6.14 / 9.82 / 11.62 / 16.16 -> 6.33 / 9.90 / 11.64 / 16.06. USG CSI: dev 0.665 / 0.537 /
+0.462 / 0.322 -> 0.660 / 0.540 / 0.437 / 0.305; inner 0.673 / 0.459 / 0.230 / 0.120 ->
+0.679 / 0.448 / 0.232 / 0.121. 90% coverage 0.89-0.91 in every run. The rule fails: no
+dev lead 1-2 interval below 0, and dev day 3 is worse with its interval above 0.
+
+Average effect (15 separate 5-seed ensembles and 3 separate 25-seed ensembles per fold,
+seeds 0-74). "Beats" counts how many of the 15 small ensembles have a higher RMSE than
+each large one; "rank" is the place of the current seeds 0-4 among the 15 (1 = lowest):
+
+| Fold | Lead | 5 seeds: mean (sd, lowest to highest) | 25 seeds: three ensembles | Change of the mean | Beats, of 15 | Seeds 0-4 rank |
+|---|---|---|---|---|---|---|
+| dev | 0 | 4.481 (0.076, 4.31-4.60) | 4.481, 4.464, 4.387 | -0.8% | 9, 10, 13 | 9 |
+| dev | 1 | 7.964 (0.105, 7.78-8.13) | 7.948, 7.901, 7.909 | -0.6% | 7, 9, 9 | 5 |
+| dev | 2 | 9.733 (0.091, 9.59-9.89) | 9.686, 9.671, 9.724 | -0.4% | 8, 10, 7 | 1 |
+| dev | 3 | 11.501 (0.096, 11.33-11.63) | 11.474, 11.417, 11.493 | -0.3% | 10, 12, 8 | 2 |
+| inner | 0 | 4.194 (0.124, 4.01-4.39) | 4.143, 4.149, 4.127 | -1.3% | 9, 9, 9 | 3 |
+| inner | 1 | 6.593 (0.139, 6.39-6.87) | 6.505, 6.556, 6.594 | -0.6% | 10, 9, 7 | 3 |
+| inner | 2 | 8.105 (0.214, 7.74-8.43) | 8.004, 8.007, 8.122 | -0.8% | 9, 9, 6 | 8 |
+| inner | 3 | 10.467 (0.287, 9.87-11.12) | 10.367, 10.429, 10.383 | -0.7% | 10, 9, 10 | 7 |
+
+Added after seeing these results: averaging all 75 seeds gives 4.437 / 7.911 / 9.687 /
+11.455 on dev and 4.132 / 6.546 / 8.037 / 10.385 on the inner fold, hardly lower than 25.
+
+What it shows.
+
+1. The gain from averaging is real but small: 0.3-0.8% on dev and 0.6-1.3% on the inner
+   fold, below the 2-4% expected there, and not largest at days 2-3 as expected. A
+   forecast averaged in this way is nearly certain to have a lower RMSE than the average
+   of its parts, so the size is the finding, not the sign.
+2. Training luck is not what holds days 2-3 back. Removing nearly all of it (75 seeds)
+   lowers RMSE by 0.4-0.8% there. The median share of the observed value on days at or
+   above 35.5 µg/m³ does not move (dev day 2 0.54 and day 3 0.30 with 5 seeds and with
+   25), so the members miss the same peaks together.
+3. A larger ensemble makes the result less of a draw: the 25-seed RMSEs have an sd of
+   0.03-0.05 on dev and 0.01-0.07 on the inner fold, against 0.08-0.11 and 0.12-0.29 for
+   5 seeds (three large ensembles per fold, so a rough estimate).
+4. Seeds 0-4 are a lucky draw at dev days 2-3 (lowest and second lowest of 15), not at
+   the other leads or on the inner fold. A typical 5-seed training scores 1.5% and 1.3%
+   higher than they do at those two leads. This is why the larger ensemble looks worse
+   there in the primary test, and the published dev numbers for days 2-3 probably share
+   some of that luck (they were made with the same seeds on the fire-lag-0 tables, where
+   this was not measured).
+
+Five seeds stay under the rule. No setting changes. Whether the final run should use
+more seeds to make its single score less dependent on the draw is a team decision
+before the freeze; it would change section 6b and needs the rule set aside in the open,
+because this try failed it.
+ACCEPTANCE: FAIL ens25, inner_ens25 (with base_20261212, inner_base_20261212, holdout_ens25): no dev lead 1-2 better; dev day 3 worse with its interval above 0 (+0.005, +0.24).

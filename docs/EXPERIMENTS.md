@@ -1624,3 +1624,44 @@ arm this is a rough estimate. Averaging the weights may be worth combining with 
 separate day 2-3 network (2026-11-27) so day 0 keeps plain weights; not tried, and it
 would need its own pre-registration.
 ACCEPTANCE: FAIL ema99, inner_ema99 (with base_20261211, inner_base_20261211; seed sets 5 and 10 and the hidden-monitor pair as above): no dev lead 1-2 better; inner day 0 worse with its interval above 0 (+0.18, +1.09).
+
+## 2026-12-12 B-15: a 25-seed ensemble instead of 5 (`backtest --seeds 25`)
+
+Written before any run of today.
+
+Why. The 2026-12-10 record found that a 5-seed ensemble's RMSE moves 2-3% on dev and
+7-12% on the inner fold when only the seeds change. The final test trains once, with
+seeds 0-4, so its result carries that luck, good or bad. The 2026-11-25 try of 10 seeds
+failed, but it compared one 10-seed ensemble with one 5-seed ensemble that it contains,
+which is a comparison of two draws and cannot show the average effect of the size.
+
+Change. `--seeds 25` (seeds 0-24) instead of `--seeds 5`; the option exists, so no code
+changes. The quantiles are averaged over members in log space as now. One size, chosen
+before any run.
+
+Hypothesis. Averaging removes most of the part of the error that differs between
+members. Expected: RMSE lower than a typical 5-seed ensemble by 0.5-1.5% on dev and
+2-4% on the inner fold, most at days 2-3, and a spread between ensembles about
+sqrt(5) = 2.2 times smaller. It should not change the peak shortfall, which all members
+share. Honest prior for the rule itself: probably a fail, because the current seeds 0-4
+gave the lowest dev RMSE of the five sets at days 1-3 (known from 2026-12-10), so an
+average over many seeds is compared with a lucky draw.
+
+Design, fixed now. Code of main 655ba2b, provided tables (the dev ones are still the
+fire-lag-3 versions noted on 2026-12-10), `--no-gbm --no-ablation`, all else default.
+
+- Baselines `base_20261212`, `inner_base_20261212` (seeds 0-4), which must reproduce
+  `base_20261211` and `inner_base_20261211` exactly.
+- New: `ens25`, `inner_ens25` (seeds 0-24).
+- Hidden monitors: `holdout_base_20261212`, `holdout_ens25` (`--holdout-sites 0.2`).
+- For the average effect: ten more 5-seed sets per fold, seeds 25-29 to 70-74
+  (`sets_s25` ... `sets_s70` and `inner_`), next to the five of 2026-12-10 (seeds 0-24,
+  same code and tables). That gives 15 separate 5-seed ensembles and, averaging their
+  point forecasts in log space in blocks of five, 3 separate 25-seed ensembles (seeds
+  0-24, 25-49, 50-74). The block average for seeds 0-24 must equal `ens25` (checked).
+- Primary test: the acceptance rule as it stands, `ens25` vs `base_20261212` and the
+  inner pair, `scripts/compare_runs.py`, 1000 day-block resamples. Only this decides
+  PASS or FAIL.
+- Reported next to it, not part of the rule: per lead and fold, mean and sd of the 15
+  small ensembles' RMSE, the 3 large ones' RMSE, and how many of the 15 small ones the
+  large ones beat.

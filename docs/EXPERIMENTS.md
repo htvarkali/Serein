@@ -1770,3 +1770,75 @@ Design, fixed now.
 - Reported next to it, not part of the rule: the same pair on both folds with seeds 5-9
   and 10-14 (`_s5`, `_s10`), because one seed set cannot show an effect this small.
 - One variant only.
+
+Checks. All runs used code fa13845 (the text above plus the build option; the default
+path is unchanged). `calibrate_viirs` equals `calibrate` in every column, so on dev only
+the training data differ; the other three tables differ only in the five fire inputs
+(`frp_250` on 55% of training rows). `base_20261213` reproduces `base_20261209` exactly
+(4.362 / 7.776 / 9.721 / 11.584), so the provided tables, rebuilt on 2026-12-12, match
+the committed config again (`fire_lag_hours: 0`), and the headline dev numbers hold on
+them. The problem noted on 2026-12-10 is gone; the dev runs of 2026-12-10 to 12-12 stay
+on the 3-hour-delay tables. `inner_base_20261213` reproduces `inner_base_20261212`
+exactly. Six of the `_s5` and `_s10` runs first ran with wrong seeds because of a mistake
+in the run script; they were deleted before their scores were read and run again with the
+planned seeds (checked in the logs). The six runs of the primary test were not affected.
+
+Primary test (RMSE all fires -> VIIRS only, 95% day-bootstrap interval of new - current;
+hidden: the 85 hidden monitors only):
+
+| Lead | Dev RMSE | Dev interval | Inner RMSE | Inner interval | Hidden monitors (dev) | Hidden interval |
+|---|---|---|---|---|---|---|
+| 0 | 4.362 -> 4.458 | (-0.01, +0.19) | 4.040 -> 4.055 | (-0.07, +0.09) | 6.993 -> 6.934 | (-0.15, +0.03) |
+| 1 | 7.776 -> 7.872 | (-0.03, +0.25) | 6.463 -> 6.494 | (-0.02, +0.08) | 8.528 -> 8.364 | (-0.36, -0.003) |
+| 2 | 9.721 -> 9.677 | (-0.13, +0.03) | 8.034 -> 7.975 | (-0.12, +0.004) | 10.048 -> 9.889 | (-0.39, +0.12) |
+| 3 | 11.584 -> 11.458 | (-0.29, +0.04) | 10.439 -> 10.547 | (+0.04, +0.18) | 11.522 -> 11.433 | (-0.39, +0.32) |
+
+Smoke-day RMSE: dev 6.33 / 11.04 / 13.83 / 16.71 -> 6.49 / 11.20 / 13.75 / 16.51; inner
+6.14 / 9.82 / 11.62 / 16.16 -> 6.17 / 9.87 / 11.56 / 16.38. USG CSI: dev 0.656 / 0.535 /
+0.435 / 0.287 -> 0.665 / 0.534 / 0.448 / 0.307; inner 0.673 / 0.459 / 0.230 / 0.120 ->
+0.678 / 0.470 / 0.235 / 0.116. 90% coverage 0.89-0.91 in every dev and inner run. The rule
+fails: no lead 1-2 interval below 0, inner day 3 worse with its interval above 0.
+
+All three seed sets (change of RMSE, new - current; seeds 0-4, 5-9, 10-14):
+
+| Lead | Dev | Dev mean | Inner | Inner mean |
+|---|---|---|---|---|
+| 0 | +0.10, -0.03, +0.04 | +0.03 | +0.02, +0.05, +0.00 | +0.02 |
+| 1 | +0.10, -0.04, +0.03 | +0.03 | +0.03, -0.01, -0.04 | -0.01 |
+| 2 | -0.04, -0.04, -0.07 | -0.05 | -0.06, +0.01, -0.13 | -0.06 |
+| 3 | -0.13, +0.06, -0.10 | -0.06 | +0.11, +0.02, -0.20 | -0.02 |
+
+What it shows. The change of satellites is real, but it has no measurable cost in
+accuracy here: every average change is 0.8% or less, and only day 2 has a fairly steady
+sign (lower in 5 of 6 pairs, by 0.5-0.7% on average). The gain is not clearly larger on
+dev, where there is a mismatch to remove, than on the inner fold, where there is almost
+none, so the reason given for trying it is not supported. Hidden monitors are 0.8-1.9%
+lower, from one seed set. The fire inputs stay as they are.
+
+For D-4 item 1 (fire detections used up to issue time). These are facts about the input
+files, counted in and around the West (27-54 N, 130-109 W):
+
+1. The detections between 15:30 and 18:30 UTC, the ones a 3-hour delay removes, hold 2.1%
+   of the 2021 fire power and 3.2% of the 2022 fire power, and Terra gives more than 99%
+   of it. In 2023 they hold under 0.01%.
+2. So the 3-hour delay changes no 2023 input (the `calibrate_firelag3` table differs from
+   `calibrate` by at most 6e-11). The dev weeks cannot have been helped by fires seen in
+   the last 3 hours before issue. The dev differences recorded on 2026-11-30 came only
+   from retraining on changed 2021-22 inputs, not from removing early information from the
+   scored forecasts. The inner fold (scored on 2022) is the only one that tests that, and
+   there days 0-2 moved by 0.03 or less and day 3 by 0.27.
+3. The delay does not cover two other differences from a live run: older detections that
+   are posted late, and false detections that analysts remove afterwards.
+4. Not known: which satellites the 2024-25 files hold. They were not opened. The files
+   saved by the live forecast in December 2026 hold NOAA-20 and NOAA-21 and no Suomi NPP,
+   so the mix has changed again for live forecasts.
+
+ACCEPTANCE: FAIL b16_viirs, inner_b16_viirs (with base_20261213, inner_base_20261213, holdout_b16_viirs): no dev lead 1-2 better; inner day 3 worse with its interval above 0 (+0.04, +0.18).
+
+### HRRR unit check (code review 2026-11-27, item 2; no model run)
+
+The 10-line check of the code review was run on the 612 cached HRRR files of the
+2020-2023 seasons: 0 files have a smoke value above 100,000 µg/m³ (largest 5,543). The
+2024-25 caches were not opened. The extraction has stopped on such values since
+2026-11-28, but the 2024-25 caches are older than that, so they still need the check
+once the protocol is frozen and before they are scored.

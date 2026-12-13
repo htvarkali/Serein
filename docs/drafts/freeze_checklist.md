@@ -38,6 +38,18 @@ other small input changes. So the missing delay does not make the development re
 look better than a live forecast would be, and option B would move the headline dev
 numbers by up to about 0.2 µg/m³ either way.
 
+Added 2026-12-13 (`docs/EXPERIMENTS.md`, VIIRS-only record): the 3-hour delay changes no
+2023 input. The detections it removes come almost only from Terra MODIS, which NOAA's
+fire files stop carrying after 2022-10-09. The dev differences above therefore come from
+retraining on changed 2021-22 inputs, not from hiding early fires from the scored weeks.
+Whichever option is chosen, this text can go into section 3:
+
+> - The fire files hold VIIRS (NOAA-20, Suomi NPP) in 2021-2023 and Terra MODIS only
+>   until 2022-10-09, so training saw a satellite that calibration did not. Training on
+>   VIIRS alone changed development RMSE by 0.8% or less on average over three seed sets.
+
+Steps for option B:
+
 1. In `configs/west_us.yaml` set `fire_lag_hours: 3`.
 2. Rebuild the tables (`uv run serein build-table --split train` and `--split calibrate`).
 3. Rerun the development backtest the same way as the 2026-11-23 rerun.
@@ -58,6 +70,8 @@ Either way, update answer 23 in `docs/drafts/judge_qa_prep.md` to match.
 
 - [ ] Code review item 2 (HRRR units): run the 10-line check in
       `docs/CODE_REVIEW_2026-11-27.md` on the data machine; expect 0 files.
+      2026-12-13: 0 of 612 files for 2020-2023. The 2024-25 files were not opened; they
+      still need it, after the freeze and before they are scored.
 - [ ] Code review item 3 (development coverage): the README and Brief describe the
       89-91% coverage as development-only (they do; recheck after any rerun).
 - [ ] Item 5 (equity edge): run `uv run python -m serein.eval.equity` and read

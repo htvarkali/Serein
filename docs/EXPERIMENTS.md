@@ -1731,3 +1731,42 @@ more seeds to make its single score less dependent on the draw is a team decisio
 before the freeze; it would change section 6b and needs the rule set aside in the open,
 because this try failed it.
 ACCEPTANCE: FAIL ens25, inner_ens25 (with base_20261212, inner_base_20261212, holdout_ens25): no dev lead 1-2 better; dev day 3 worse with its interval above 0 (+0.005, +0.24).
+
+## 2026-12-13 B-16: fire inputs from VIIRS only (`build-table --fire-methods VIIRS`)
+
+Written before any table build or training run of today.
+
+Why. While checking which version of the provided tables is in place (see Checks), the
+2023 table built with a 3-hour fire posting delay (2026-11-30) turned out to equal the
+table without it, up to rounding. The cause is in NOAA's HMS fire files: they carry
+MODIS detections from the Terra satellite until 2022-10-09 and none after that. Terra
+passes over the West at about 17-20 and 4-7 UTC, so it is nearly the only source of
+detections just before the 18:30 UTC issue time. In the June-September months of 2021-22
+Terra gives 18-30% of the fire power (FRP) summed over the West; in 2023 it gives 0. So
+the network learns the five fire inputs on one satellite mix and is calibrated and scored
+on another.
+
+Change. Keep only VIIRS detections (NOAA-20 and Suomi NPP, present in all three years) in
+the five fire inputs. Nothing else changes; GOES points were never used.
+
+Hypothesis. The same fire gives a larger FRP sum in training than in 2023, so removing
+Terra should make the learned effect of fires fit 2023 slightly better: dev RMSE lower by
+0-1% at days 1-3. On the inner fold (train 2021, score 2022) Terra is in both seasons, so
+there is no mismatch to remove and a little information is lost: expected 0-1% higher or
+no change. Honest prior: a fail. All five fire inputs together are worth 0.5-6% (2026-12-03)
+and training seeds alone move RMSE by 2-12% (2026-12-10).
+
+Design, fixed now.
+
+- Tables `train_viirs`, `calibrate_viirs` (dev) and `train_y2021_viirs`,
+  `calibrate_y2022_viirs` (inner fold), same arguments as the provided ones plus
+  `--fire-methods VIIRS`. They must equal the provided tables except in the five fire
+  inputs, and `calibrate_viirs` must equal `calibrate` completely.
+- Baselines `base_20261213`, `inner_base_20261213` (seeds 0-4); new `b16_viirs`,
+  `inner_b16_viirs`; hidden monitors `holdout_base_20261213`, `holdout_b16_viirs`
+  (`--holdout-sites 0.2`). All `--no-gbm --no-ablation`, all else default.
+- Primary test: the acceptance rule on these runs, `scripts/compare_runs.py`, 1000
+  day-block resamples. Only this decides PASS or FAIL.
+- Reported next to it, not part of the rule: the same pair on both folds with seeds 5-9
+  and 10-14 (`_s5`, `_s10`), because one seed set cannot show an effect this small.
+- One variant only.

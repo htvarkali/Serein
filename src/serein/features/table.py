@@ -139,7 +139,10 @@ def _model_features(days, points, offsets, store: str, av: Availability) -> pd.D
 
 
 def build_table(study: Study, days: list[date], points: pd.DataFrame,
-                use_firms: bool = True, progress: bool = True) -> pd.DataFrame:
+                use_firms: bool = True, progress: bool = True,
+                fire_methods: tuple[str, ...] = ("VIIRS", "MODIS")) -> pd.DataFrame:
+    if not set(fire_methods) <= {"VIIRS", "MODIS"} or not fire_methods:
+        raise ValueError("fire_methods must be VIIRS, MODIS or both")
     if not days:
         raise ValueError("feature table requires at least one issue date")
     # Issue days are calendar labels, so UTC conversion could change the day.
@@ -187,7 +190,7 @@ def build_table(study: Study, days: list[date], points: pd.DataFrame,
         if fires.empty:
             fires = hms.load_fires(days)
             if len(fires):
-                fires = fires[fires["method"].isin(["VIIRS", "MODIS"])]
+                fires = fires[fires["method"].isin(fire_methods)]
     pts = points.set_index("point_id").loc[tab["point_id"].unique()].reset_index()
     hms_cols, fire_parts = [], []
     it = tqdm(days, desc="hms/fires", disable=not progress)

@@ -47,6 +47,13 @@ present does not prove every hour inside it is present; missing hours are handle
 the 18-hour completeness rule in section 4. There are no November files, so the last
 issue days of October lose the leads that fall in November, exactly as in 2023.
 
+**Monitors scored (2026-12-14).** The 425 EPA monitors in the points registry
+(`interim/west_us/points.parquet`), the same list for every split. A monitor that is not
+in the registry is not scored. 24 of the 425 have no reading in the 2021-2023 seasons; if
+they report in 2024-25 they are scored like any other, without a site history. The
+feature table has a row for every registry monitor on every issue day, so the 85 monitors
+hidden by seed 1234 (section 6) are the same ones in development and in the final run.
+
 ## 3. What a forecast may know ("no peeking")
 
 Issue time **18:30 UTC** daily (11:30 am PDT). Allowed inputs, enforced in
@@ -122,27 +129,42 @@ for leads 1 and 2.
    per lead, two-sided, Bartlett calendar-day covariances with the default bandwidth
    q = max(lead - 1, 0), Holm correction across the report
    (`python -m serein.eval.comparison`, formulas in `docs/FORECAST_COMPARISON.md`).
-   It is reported next to the bootstrap interval, never in place of it.
+   It is reported next to the bootstrap interval, never in place of it. The family is
+   the 8 numerical competitors of section 5 at the 4 leads, 32 comparisons, counting
+   those that cannot be scored because a product does not reach that lead. This is
+   conservative; both the plain and the Holm-adjusted p-values are reported.
 
 We report every metric for every lead, including ones where we lose. If the
 primary criterion is not met, that is the headline result and the Brief will say so.
 
 ### The final evaluation, exactly (each command runs once, after the freeze)
 
-0. Build the test feature table once: `uv run serein build-table --split test`.
+0. Check that the inputs are the ones behind the development numbers of section 6b (SHA-256):
+   `table_train.parquet` `fc347c674c7e00090d8224b103a9392db64727df5c81a26d986c6129d2c1687e`,
+   `table_calibrate.parquet` `2d03fda7fe34955e1a146933f0c5c8fc3ebe0795c2e11f79e9830938bbc9c7ff`
+   (both in `data/processed/west_us/`), and `data/interim/west_us/points.parquet`
+   `d86ffd16e87c9220272c81530bd6f351eb9919ef77b85308cfd57349aea4552b`. If one differs, stop
+   and find out why before going on.
+   Then build the test feature table once: `uv run serein build-table --split test`.
 1. `uv run serein backtest --final` (main result, all monitors).
 2. `uv run serein backtest --final --tag final_holdout --holdout-sites 0.2 --no-gbm`
    (hidden-monitor result; the hidden 20% is fixed by seed 1234, chosen in advance).
 3. `uv run serein backtest --final --tag final_no_aqm --drop aqm_ --no-gbm --no-ablation`
    (the "AQM was late" sensitivity of section 3: the same settings trained without the
    AQM inputs; reported next to the main result, never in place of it).
-4. `uv run serein transfer --run west_us_final` (Northeast June 2023, out of region).
+4. Build the Northeast feature table once:
+   `uv run serein build-table --config configs/northeast_2023.yaml --split test`, then
+   `uv run serein transfer --run west_us_final` (Northeast June 2023, out of region).
 5. Then, reading only those saved outputs:
    `uv run python -m serein.eval.final_report outputs/backtest/west_us_final --table data/processed/west_us/table_test.parquet`
    (primary PASS/FAIL, the 2024 vs. 2025 split of section 2, every competitor's row
-   counts, SHA-256 hashes), the same for `west_us_final_holdout` and
-   `west_us_final_no_aqm`, the comparison report with the Diebold-Mariano test
-   (metric 6), figures and impact.
+   counts, SHA-256 hashes), and the same for `west_us_final_holdout` (which adds the hidden
+   monitors alone, metric 0) and `west_us_final_no_aqm`. Only `west_us_final` decides the
+   primary criterion. Then
+   `uv run python -m serein.eval.comparison outputs/backtest/west_us_final --output outputs/backtest/west_us_final/comparison.csv --daily-output outputs/backtest/west_us_final/comparison_daily.csv`
+   (Diebold-Mariano test, metric 6),
+   `uv run python -m serein.eval.figures outputs/backtest/west_us_final` and
+   `uv run python -m serein.eval.impact outputs/backtest/west_us_final`.
 
 That is the whole final evaluation. Steps 1-4 are four runs, written down now, not
 four tries at the same question. The summary code (`src/serein/eval/final_report.py`)
@@ -245,3 +267,4 @@ yet (`serein live`, run daily at 11:45 AM Pacific by `scripts/run_live.sh`).
 | 2026-11-27 | Wording fix in 6b (no model settings changed) | The "Reported chance of unhealthy air" row said the isotonic fit uses the odd calibration weeks. That holds for the final run; in dev mode the conformal weeks are the even weeks (section 2), and the code fits on the conformal rows in both modes. Text only; no numbers change |
 | 2026-11-27 | Code review follow-ups (no model settings changed) | (1) `fire_lag_hours` (configs/west_us.yaml, default 0): ends the fire-detection window that many hours before issue time, for the D-4 decision on code review item 1; at 0 the features are identical (`tests/test_fire_lag.py`). (2) HRRR smoke extraction now stops on converted values above 100,000 µg/m³ or mg/m², which no real field reaches (code review item 2); existing caches are unchanged. (3) `serein.eval.equity` also writes `edge_check.csv` (code review item 5); the equity numbers themselves are unchanged |
 | 2026-11-28 | `serein.eval.run_settings` added (no model settings changed, scoring unchanged) | Rebuilds a trained run's `prob_recal.json`, `warn_cutoffs.json` and `flag_width.json` from its saved model and conformal offsets on the same calibration rows, with the backtest's functions, for runs trained before those files existed (the live model `west_us_live_v1`). `tests/test_run_settings.py` checks the rebuilt files equal the backtest's exactly. It reads only the calibrate table |
+| 2026-12-14 | Final evaluation steps checked on saved 2023 development runs; four gaps closed (no model settings changed, no scored number changed) | (1) The Diebold-Mariano report (metric 6) left out `persistence_morning`, although section 5 lists it. It is now in the default family, which grows from 28 to 32 comparisons. On the dev run the plain two-sided p-values vs. `noaa_best` are 0.012 / 0.010 / 0.055 / 0.027 at leads 0-3; after the Holm correction only the comparison with `persistence_morning` at lead 0 stays below 0.05. The test is secondary; this is written down now so that a similar final result is no surprise. (2) `final_report` gave the hidden-monitor run only an all-monitor table and a PASS/FAIL line. It now reports the hidden monitors alone, checked against the run's own scores (dev: 6.99 / 8.53 / 10.05 / 11.52, the numbers in 6b), and labels the hidden-monitor and no-AQM runs as secondary. (3) Building the Northeast feature table was not a listed step, the table does not exist yet, and the transfer test stops without it; it is now in step 4. Step 5 writes out the comparison, figures and impact commands. (4) Step 0 checks the hashes of the train and calibrate tables and the monitor list, because those two tables held the 3-hour fire-delay version for a few days until 2026-12-12 (`docs/EXPERIMENTS.md`, 2026-12-10). Section 2 now states which monitors are scored. No final or transfer command was run; the test seasons are still untouched |

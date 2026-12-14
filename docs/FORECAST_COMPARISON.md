@@ -57,7 +57,8 @@ must be nonmissing, timezone-free calendar dates at midnight. The backtest expor
 these as date labels, not forecast timestamps.
 
 Default baselines are `noaa_best`, `aqm_bc`, `hrrr_smoke`, `persistence`,
-`climatology`, `gbm`, and `smokecast_nograph`, when present. Leads come from the
+`persistence_morning`, `climatology`, `gbm`, and `smokecast_nograph`, when present
+(every numerical competitor of protocol section 5). Leads come from the
 `y_L*` observation columns. A selected baseline must have a column at every
 selected lead. An incomplete export raises an error instead of silently dropping
 a comparison. Quantile bounds are not treated as separate models.

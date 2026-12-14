@@ -2,6 +2,7 @@ import json
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from serein.eval import final_report
 
@@ -68,3 +69,51 @@ def test_summary_files_record_hashes_of_what_was_scored(tmp_path):
     assert saved["table:table_test.parquet"] == final_report.sha256(table)
     assert saved["predictions.parquet"] == final_report.sha256(run / "predictions.parquet")
     assert (run / "final_summary.md").exists()
+
+
+def _hidden_run(tmp_path, seed=1234):
+    """A leave-sites-out run: hidden monitors miss by 3, the others by 1."""
+    run = tmp_path / "west_us_final_holdout"
+    run.mkdir()
+    pred = _predictions(1.0)
+    ids = sorted(pred["point_id"].unique())
+    hidden = {ids[i] for i in np.random.default_rng(seed).choice(5, 1, replace=False)}
+    rows = pred["point_id"].isin(hidden)
+    for lead in range(4):
+        pred.loc[rows, f"smokecast_L{lead}"] = pred.loc[rows, f"y_L{lead}"] + 3.0
+    pred.to_parquet(run / "predictions.parquet", index=False)
+    (run / "model.json").write_text(json.dumps({"node_ids": ids}))
+    pd.DataFrame([{"lead": lead, "subset": s, "model": "smokecast", "n": n, "rmse": r}
+                  for lead in range(4) for s, n, r in (("all", 300, 1.612), ("unseen_sites", 60, 3.0))]
+                 ).to_csv(run / "metrics.csv", index=False)
+    return run, hidden
+
+
+def test_hidden_monitor_run_reports_the_hidden_monitors_and_not_the_primary_verdict(tmp_path):
+    run, hidden = _hidden_run(tmp_path)
+    assert final_report.hidden_monitors(run, pd.read_parquet(run / "predictions.parquet")) == hidden
+    text = final_report.summarize(run, n_boot=100)
+    assert "Hidden monitors only (1 monitors" in text
+    section = text.split("## Hidden monitors only")[1].split("## SmokeCast vs. noaa_best")[0]
+    first = section.split("```")[1].strip().splitlines()[1].split()
+    assert first[:4] == ["0", "60", "3.0", "5.0"]
+    assert "does not decide the primary criterion" in text
+    assert "Primary criterion (" not in text
+
+
+def test_hidden_monitors_that_do_not_reproduce_the_runs_scores_are_refused(tmp_path):
+    other = next(s for s in range(50) if np.random.default_rng(s).choice(5, 1, replace=False)
+                 != np.random.default_rng(1234).choice(5, 1, replace=False))
+    run, _ = _hidden_run(tmp_path, seed=other)
+    with pytest.raises(ValueError, match="hidden monitors do not match"):
+        final_report.summarize(run, n_boot=100)
+
+
+def test_run_without_some_inputs_is_labelled_secondary(tmp_path):
+    run = tmp_path / "west_us_final_no_aqm"
+    run.mkdir()
+    _predictions(1.0).to_parquet(run / "predictions.parquet", index=False)
+    (run / "report.md").write_text("# log\nablation: dropped input groups ['aqm_']\n")
+    text = final_report.summarize(run, n_boot=100)
+    assert "Secondary run (dropped input groups ['aqm_'])" in text
+    assert "Primary criterion (" not in text

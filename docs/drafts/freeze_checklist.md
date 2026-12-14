@@ -82,6 +82,19 @@ Either way, update answer 23 in `docs/drafts/judge_qa_prep.md` to match.
 - [ ] The test feature table has not been built (`data/processed/west_us/table_test.parquet`
       does not exist on any machine), and no `outputs/backtest/west_us_final*` folder
       exists.
+      2026-12-14: neither exists in the main clone or the work copy on Aadi's PC (file
+      names only); teammates still need to look on theirs.
+- [ ] The train, calibrate and monitor-list hashes in protocol section 6, step 0, match
+      the files on the machine that runs the final test (2026-12-14: they match in both
+      copies on Aadi's PC). With option B the two table hashes change and must be
+      updated before the freeze.
+- [ ] Read metric 6 of section 6 knowing the development result: with 32 comparisons the
+      Holm correction leaves almost nothing below 0.05 (vs. `noaa_best` the plain p-values
+      are 0.012 / 0.010 / 0.055 / 0.027 at leads 0-3, the adjusted ones 0.296 or more). 5
+      of the 32 can never be scored and 4 repeat another one (`noaa_best` equals `aqm_bc`
+      on every scored row at leads 0-2 and persistence at lead 3). Keeping the family as
+      it is costs nothing but a weak secondary test; a smaller family (for example
+      `noaa_best` at leads 1 and 2 only) has to be written down before the freeze.
 - [ ] The full test suite passes on main (CI green).
 
 ## 3. The freeze commit

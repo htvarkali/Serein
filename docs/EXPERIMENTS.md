@@ -1842,3 +1842,25 @@ The 10-line check of the code review was run on the 612 cached HRRR files of the
 2024-25 caches were not opened. The extraction has stopped on such values since
 2026-11-28, but the 2024-25 caches are older than that, so they still need the check
 once the protocol is frozen and before they are scored.
+
+## 2026-12-15 D-4: the final evaluation steps, checked again on main (no model run)
+
+The 2026-12-14 change to `src/serein/eval` (persistence_morning in the Diebold-Mariano
+family; hidden monitors scored alone by `final_report`) changes how saved runs are read,
+not how the model trains or what it predicts. It was put on top of the current main
+and the reading steps were run again on saved development runs:
+
+- `final_report` on `west_us_holdout_base_20261213` (85 hidden monitors) gives hidden-monitor
+  RMSE 6.993 / 8.528 / 10.048 / 11.522 and NOAA at the same monitors 10.456 / 11.136 /
+  11.926 / 14.102 (paired rows at lead 3: 10.668 vs. 14.102), the same as the README
+  results table and the 2026-12-13 record. The redrawn monitor list matched the run's own.
+- `comparison` on `west_us_base_20261213` now has persistence_morning rows: SmokeCast
+  minus persistence_morning is -3.02 (-3.87, -2.18) at lead 0 and -7.11 (-9.59, -4.46) at
+  lead 1; leads 2-3 have no rows, as the protocol says. This run has no GBM and no
+  no-graph model, so its family has 24 comparisons; the final run, which has both, has 32.
+- At the hidden monitors only, persistence_morning (6.775) is lower than SmokeCast (6.993)
+  at lead 0. It uses the hidden monitor's own morning readings, which a place without a
+  monitor does not have, so it is not a fair competitor there; the report already says so.
+- Full test suite (3272 passed, 14 skipped) and lint pass on this code.
+
+ACCEPTANCE: not a model change (scoring-report code and protocol text only; no configs, model code, tables or scored numbers changed).

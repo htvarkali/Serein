@@ -15,6 +15,8 @@ Writes ``final_summary.md`` and ``final_hashes.json`` into the run folder:
   AND lead 2;
 * the same comparison split by season year (2024 vs. 2025 for the final test);
 * row counts and RMSE for every competitor at every lead on its own available rows;
+* for a run with hidden monitors (``--holdout-sites 0.2``), both comparisons again on
+  the hidden monitors only, which is secondary metric 0 of the protocol;
 * SHA-256 of the files that reproduce the numbers.
 """
 
@@ -41,6 +43,10 @@ COMPETITORS = (
     "smokecast_nograph",
 )
 PRIMARY_LEADS = (1, 2)
+# Pre-registered leave-sites-out draw, the same as in ``backtest.run_backtest``. The run
+# does not save the list, so it is redrawn here and checked against the run's own scores.
+HIDDEN_FRACTION = 0.2
+HIDDEN_SEED = 1234
 HASHED = (
     "predictions.parquet",
     "smokecast.pt",
@@ -126,6 +132,42 @@ def competitor_table(pred: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def hidden_monitors(run_dir: Path, pred: pd.DataFrame) -> set[str]:
+    """Monitors this run hid from the model; empty for a run that hid none.
+
+    Raises if the redrawn monitors do not reproduce the run's own ``unseen_sites`` row
+    counts and RMSE, so a wrong list can never be reported as the hidden-monitor result.
+    """
+    path = run_dir / "metrics.csv"
+    if not path.exists():
+        return set()
+    met = pd.read_csv(path)
+    saved = met[(met["subset"] == "unseen_sites") & (met["model"] == "smokecast")]
+    if saved.empty:
+        return set()
+    ids = np.array(json.loads((run_dir / "model.json").read_text(encoding="utf-8"))["node_ids"])
+    draw = np.random.default_rng(HIDDEN_SEED).choice(
+        len(ids), round(HIDDEN_FRACTION * len(ids)), replace=False)
+    hidden = set(ids[draw].tolist())
+    rows = pred[pred["point_id"].isin(hidden)]
+    for rec in saved.itertuples():
+        rmse, n = _rmse(rows[f"smokecast_L{rec.lead}"].to_numpy(float),
+                        rows[f"y_L{rec.lead}"].to_numpy(float))
+        if n != rec.n or (n and not np.isclose(rmse, rec.rmse, rtol=1e-4)):
+            raise ValueError(f"hidden monitors do not match {path} at lead {rec.lead}: "
+                             f"{n} rows, RMSE {rmse:.4f} vs. {rec.n} rows, {rec.rmse:.4f}")
+    return hidden
+
+
+def ablations(run_dir: Path) -> list[str]:
+    """The run log's own notes on inputs it removed (e.g. ``--drop aqm_``)."""
+    path = run_dir / "report.md"
+    if not path.exists():
+        return []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [line.removeprefix("ablation: ") for line in lines if line.startswith("ablation: ")]
+
+
 def hashes(run_dir: Path, table: Path | None) -> dict[str, str]:
     out = {name: sha256(run_dir / name) for name in HASHED if (run_dir / name).exists()}
     if table is not None:
@@ -147,14 +189,39 @@ def summarize(run_dir: Path, table: Path | None = None, n_boot: int = 1000) -> s
     digest = hashes(run_dir, table)
     lock = run_dir / "FINAL_RUN_LOCK.json"
     kind = "FINAL test" if lock.exists() else "development run (not the final test)"
+    hidden = hidden_monitors(run_dir, pred)
+    changed = ablations(run_dir)
+    if hidden:
+        changed.append(f"{len(hidden)} monitors hidden from the model")
+    headline = f"Primary criterion (BACKTEST_PROTOCOL.md section 6): {verdict(primary)}"
+    if changed:
+        # Only the main run decides the primary criterion.
+        headline = (f"Secondary run ({'; '.join(changed)}). It does not decide the primary "
+                    f"criterion. The same test on all rows of this run gives: {verdict(primary)}")
+    hidden_lines = []
+    if hidden:
+        sub = pred[pred["point_id"].isin(hidden)].reset_index(drop=True)
+        hidden_lines = [
+            f"## Hidden monitors only ({len(hidden)} monitors, secondary metric 0)",
+            "",
+            _block(primary_table(sub, n_boot=n_boot)),
+            "",
+            ("Both persistence baselines, and noaa_best where it falls back to persistence"
+             " (lead 3), use the hidden monitor's own readings, which a place without a"
+             " monitor does not have."),
+            "",
+            _block(competitor_table(sub)),
+            "",
+        ]
     lines = [
         f"# Summary of {run_dir.name} ({kind})",
         "",
-        f"Primary criterion (BACKTEST_PROTOCOL.md section 6): {verdict(primary)}",
+        headline,
         ("PASS needs the 95% day-bootstrap interval of RMSE(SmokeCast) - RMSE(noaa_best)"
          " entirely below 0 at lead 1 and lead 2."),
         "",
-        "## Primary comparison, all rows",
+        *hidden_lines,
+        "## SmokeCast vs. noaa_best, all rows" if changed else "## Primary comparison, all rows",
         "",
         _block(primary),
         "",

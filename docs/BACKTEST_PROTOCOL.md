@@ -122,7 +122,10 @@ for leads 1 and 2.
    per lead, two-sided, Bartlett calendar-day covariances with the default bandwidth
    q = max(lead - 1, 0), Holm correction across the report
    (`python -m serein.eval.comparison`, formulas in `docs/FORECAST_COMPARISON.md`).
-   It is reported next to the bootstrap interval, never in place of it.
+   It is reported next to the bootstrap interval, never in place of it. "Each baseline"
+   is every numerical competitor of section 5, `persistence_morning` included, at the 4
+   leads (32 comparisons in the final run, counting those a product cannot score because
+   it does not reach that lead). Both the plain and the Holm-adjusted p-values are reported.
 
 We report every metric for every lead, including ones where we lose. If the
 primary criterion is not met, that is the headline result and the Brief will say so.
@@ -136,13 +139,19 @@ primary criterion is not met, that is the headline result and the Brief will say
 3. `uv run serein backtest --final --tag final_no_aqm --drop aqm_ --no-gbm --no-ablation`
    (the "AQM was late" sensitivity of section 3: the same settings trained without the
    AQM inputs; reported next to the main result, never in place of it).
-4. `uv run serein transfer --run west_us_final` (Northeast June 2023, out of region).
+4. Build the Northeast feature table once:
+   `uv run serein build-table --config configs/northeast_2023.yaml --split test`, then
+   `uv run serein transfer --run west_us_final` (Northeast June 2023, out of region).
 5. Then, reading only those saved outputs:
    `uv run python -m serein.eval.final_report outputs/backtest/west_us_final --table data/processed/west_us/table_test.parquet`
    (primary PASS/FAIL, the 2024 vs. 2025 split of section 2, every competitor's row
-   counts, SHA-256 hashes), the same for `west_us_final_holdout` and
-   `west_us_final_no_aqm`, the comparison report with the Diebold-Mariano test
-   (metric 6), figures and impact.
+   counts, SHA-256 hashes), and the same for `west_us_final_holdout` (which adds the
+   hidden monitors alone, metric 0) and `west_us_final_no_aqm`. Only `west_us_final`
+   decides the primary criterion. Then
+   `uv run python -m serein.eval.comparison outputs/backtest/west_us_final --output outputs/backtest/west_us_final/comparison.csv --daily-output outputs/backtest/west_us_final/comparison_daily.csv`
+   (Diebold-Mariano test, metric 6),
+   `uv run python -m serein.eval.figures outputs/backtest/west_us_final` and
+   `uv run python -m serein.eval.impact outputs/backtest/west_us_final`.
 
 That is the whole final evaluation. Steps 1-4 are four runs, written down now, not
 four tries at the same question. The summary code (`src/serein/eval/final_report.py`)
@@ -245,3 +254,4 @@ yet (`serein live`, run daily at 11:45 AM Pacific by `scripts/run_live.sh`).
 | 2026-11-27 | Wording fix in 6b (no model settings changed) | The "Reported chance of unhealthy air" row said the isotonic fit uses the odd calibration weeks. That holds for the final run; in dev mode the conformal weeks are the even weeks (section 2), and the code fits on the conformal rows in both modes. Text only; no numbers change |
 | 2026-11-27 | Code review follow-ups (no model settings changed) | (1) `fire_lag_hours` (configs/west_us.yaml, default 0): ends the fire-detection window that many hours before issue time, for the D-4 decision on code review item 1; at 0 the features are identical (`tests/test_fire_lag.py`). (2) HRRR smoke extraction now stops on converted values above 100,000 µg/m³ or mg/m², which no real field reaches (code review item 2); existing caches are unchanged. (3) `serein.eval.equity` also writes `edge_check.csv` (code review item 5); the equity numbers themselves are unchanged |
 | 2026-11-28 | `serein.eval.run_settings` added (no model settings changed, scoring unchanged) | Rebuilds a trained run's `prob_recal.json`, `warn_cutoffs.json` and `flag_width.json` from its saved model and conformal offsets on the same calibration rows, with the backtest's functions, for runs trained before those files existed (the live model `west_us_live_v1`). `tests/test_run_settings.py` checks the rebuilt files equal the backtest's exactly. It reads only the calibrate table |
+| 2026-12-19 | Bug fixes in the final scoring steps (no model settings changed, no scored number changed) | Found by running the final evaluation steps on saved 2023 development runs. (1) The Diebold-Mariano report (metric 6) left out `persistence_morning`, although section 5 lists it as a competitor; it is now in the default family (32 comparisons in the final run instead of 28). On the dev run `base_20261213` SmokeCast minus `persistence_morning` is -3.02 (-3.87, -2.18) at lead 0 and -7.11 (-9.59, -4.46) at lead 1. (2) `final_report` on the hidden-monitor run reported only all monitors under a "Primary criterion" headline, so metric 0 was missing and the run could be read as a second primary test. It now reports the hidden monitors alone (redrawn with seed 1234 and refused unless they reproduce the run's own hidden-monitor scores) and labels the hidden-monitor and no-AQM runs as secondary. Dev check on `holdout_base_20261213`: 6.99 / 8.53 / 10.05 at leads 0-2 at the 85 hidden monitors, as in the 2026-11-27 row (lead 3: 10.67 on the rows NOAA also has, 11.52 on all rows). (3) Step 4 scored the Northeast region without first building the Northeast feature table that step reads, so it would stop on a missing file; the build is now part of step 4, and step 5 writes out the comparison, figures and impact commands. No final or out-of-region command was run; the test seasons are still untouched |

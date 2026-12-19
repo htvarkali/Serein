@@ -1842,3 +1842,24 @@ The 10-line check of the code review was run on the 612 cached HRRR files of the
 2024-25 caches were not opened. The extraction has stopped on such values since
 2026-11-28, but the 2024-25 caches are older than that, so they still need the check
 once the protocol is frozen and before they are scored.
+
+## 2026-12-19 D-4: bug fixes in the final scoring steps (no model run)
+
+The 2026-12-14 branch with these changes (`conrad/d4-final-steps-land`) never reached
+main, and after Dec 17 only bug fixes go in. Its three bug fixes were put on current main
+as "Fix" commits: `persistence_morning` in the Diebold-Mariano family, the hidden
+monitors reported alone by `final_report`, and the Northeast table build in step 4. Its
+other additions (the step 0 hash check, the "Monitors scored" paragraph in section 2, the
+freeze checklist notes) are new rules rather than fixes and were left for the team to
+take into the freeze commit if they want them.
+
+Checked today on copies of saved development runs (2023 only):
+
+- `final_report` on `west_us_holdout_base_20261213`: hidden-monitor RMSE 6.993 / 8.528 /
+  10.048 / 10.668 (paired with NOAA) against NOAA 10.456 / 11.136 / 11.926 / 14.102,
+  the same as the 2026-12-15 record. The redrawn 85 monitors reproduced the run's own
+  hidden-monitor scores, and the headline now says the run is secondary.
+- `comparison` on `west_us_base_20261213`: `persistence_morning` rows are present at every
+  lead; this run has no GBM and no no-graph model, so its family is 24.
+
+ACCEPTANCE: not a model change (scoring-report code and protocol text only; no configs, model code, tables or scored numbers changed).

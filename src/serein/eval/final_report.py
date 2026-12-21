@@ -47,13 +47,25 @@ PRIMARY_LEADS = (1, 2)
 # does not save the list, so it is redrawn here and checked against the run's own scores.
 HIDDEN_FRACTION = 0.2
 HIDDEN_SEED = 1234
+# Every file ``backtest.run_backtest`` writes into the run folder. ``smokecast.pt`` alone
+# cannot remake a forecast: the fitted preprocessing and conformal offsets are in
+# ``artifacts.pkl``, and the warning and probability numbers use the calibration-row
+# settings in the JSON files.
 HASHED = (
     "predictions.parquet",
     "smokecast.pt",
-    "FINAL_RUN_LOCK.json",
+    "artifacts.pkl",
     "model.json",
     "conformal.json",
+    "warn_cutoffs.json",
+    "prob_recal.json",
+    "flag_width.json",
+    "metrics.csv",
+    "head_to_head.csv",
+    "warn_dial.csv",
+    "vs_epa_forecast.csv",
     "report.md",
+    "FINAL_RUN_LOCK.json",
 )
 
 

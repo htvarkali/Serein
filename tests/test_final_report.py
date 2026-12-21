@@ -71,6 +71,35 @@ def test_summary_files_record_hashes_of_what_was_scored(tmp_path):
     assert (run / "final_summary.md").exists()
 
 
+def test_hashes_cover_every_file_the_backtest_writes():
+    # Protocol section 7: the archived hashes must cover the whole model export and the
+    # calibration-row settings, so the reported numbers can be remade from the same files.
+    import inspect
+    import re
+
+    from serein.eval import backtest
+    from serein.models import infer
+
+    written = set()
+    for source in (inspect.getsource(backtest.run_backtest),
+                   inspect.getsource(infer.save_artifacts)):
+        written |= set(re.findall(r'out_dir / "([^"]+)"', source))
+    assert "artifacts.pkl" in written and "predictions.parquet" in written
+    assert written == set(final_report.HASHED)
+
+
+def test_hashes_include_the_preprocessing_and_calibration(tmp_path):
+    run = tmp_path / "west_us_final"
+    run.mkdir()
+    _predictions(1.0).to_parquet(run / "predictions.parquet", index=False)
+    for name in ("artifacts.pkl", "warn_cutoffs.json", "prob_recal.json"):
+        (run / name).write_bytes(name.encode())
+    final_report.summarize(run, None, n_boot=100)
+    saved = json.loads((run / "final_hashes.json").read_text())
+    for name in ("artifacts.pkl", "warn_cutoffs.json", "prob_recal.json"):
+        assert saved[name] == final_report.sha256(run / name)
+
+
 def _hidden_run(tmp_path, seed=1234):
     """A leave-sites-out run: hidden monitors miss by 3, the others by 1."""
     run = tmp_path / "west_us_final_holdout"

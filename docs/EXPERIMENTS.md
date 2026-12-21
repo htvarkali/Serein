@@ -1863,3 +1863,20 @@ Checked today on copies of saved development runs (2023 only):
   lead; this run has no GBM and no no-graph model, so its family is 24.
 
 ACCEPTANCE: not a model change (scoring-report code and protocol text only; no configs, model code, tables or scored numbers changed).
+
+## 2026-12-21 D-4: archive hashes cover the whole model export (no model run)
+
+Bug: protocol section 7 says the final run's files are hashed so anyone can reproduce the
+numbers, but `final_report` hashed `smokecast.pt` without `artifacts.pkl` (the fitted input
+scaling and conformal offsets) and without the calibration-row settings
+(`warn_cutoffs.json`, `prob_recal.json`, `flag_width.json`). It now hashes every file the
+backtest writes into the run folder; a test checks the list against the backtest code.
+
+Checked today on a copy of the saved 2023 development run `west_us_dev` (the only saved run
+with GBM and no-graph columns, the shape of the final run): `final_report` gives the same
+summary before and after the change (lead 1-2 differences -3.25 (-4.60, -1.75) and
+-2.63 (-3.78, -1.48)), with 13 run files plus the table now hashed; `comparison` gives
+32 comparisons (8 competitors x 4 leads, `persistence_morning` included); `figures` and
+`impact` run without errors. No final or transfer command was run.
+
+ACCEPTANCE: not a model change (report code, its test and protocol text only).

@@ -16,7 +16,7 @@ done from a laptop with the repo.
 | **Nov 30** | E-1 | Interviews: nobody contacted yet | Team | Monday send list in [OUTREACH_TARGETS.md](interviews/OUTREACH_TARGETS.md); needs a coach copied first |
 | **Dec 17** | D-4 ⭐ | Freeze the protocol. First decide code review item 1 (fire timing) | Team, then Data PC if option B | [Freeze checklist](drafts/freeze_checklist.md) |
 | after D-4 | D-5 ⭐ | Final test, once | Data PC | The five steps in protocol section 6 |
-| after D-5 | D-6b ⭐ | Transfer test, once | Data PC | `uv run serein transfer --run west_us_final` |
+| after D-5 | D-6b ⭐ | Transfer test, once | Data PC | Step 4 of protocol section 6: build the Northeast table, then the transfer command |
 | after D-5 | S-6 | Brief Q4 and Q5 final numbers | Anyone | Paste from `final_report`; rerun `python3 scripts/check_brief.py` |
 | **Jan 1** | S-9 | 3-5 minute video | Team | [Script and shot list](drafts/video_script.md); title card, end card, slides, phone text and captions are ready in [`video/`](video/README.md). Record Smoke World, the app and the team at 1920x1080 |
 | **Jan 1** | S-3 | Jagath's role, advisor, "why us" sentence | Team | Fill the three `[TEAM]` lines in Brief section 2 |

@@ -1880,3 +1880,20 @@ summary before and after the change (lead 1-2 differences -3.25 (-4.60, -1.75) a
 `impact` run without errors. No final or transfer command was run.
 
 ACCEPTANCE: not a model change (report code, its test and protocol text only).
+
+## 2026-12-22 D-4: the transfer test applies the West warning cut-offs (no model run)
+
+Bug: protocol section 2 says the Northeast check uses the West-calibrated warning cut-offs
+unchanged, but `run_transfer` never read them. The one-time run would have reported
+warnings from the point forecast only (median at or above 35.5 µg/m³), which is not the
+warning rule of 6b. On the 2023 West dev weeks the two differ most at day 3: hit rate 0.42
+for the point forecast, 0.55 for the rule. It now writes `smokecast_warnrule` rows to
+`metrics.csv` from the run's own `warn_cutoffs.json`; everything it wrote before is unchanged.
+
+Checked today without the Northeast data and without the transfer command: the scoring
+function was called on the odd ISO weeks of the 2023 West table with the saved run
+`west_us_base_20261213`, whose backtest scored the same rows. The warning events, hit rate,
+false-alarm ratio and CSI are identical at all 4 leads; row counts are identical, and RMSE,
+coverage and the point-forecast warning scores agree within 4e-7.
+
+ACCEPTANCE: not a model change (scoring-report code, its test and protocol text only).

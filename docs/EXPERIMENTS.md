@@ -1897,3 +1897,20 @@ false-alarm ratio and CSI are identical at all 4 leads; row counts are identical
 coverage and the point-forecast warning scores agree within 4e-7.
 
 ACCEPTANCE: not a model change (scoring-report code, its test and protocol text only).
+
+## 2026-12-23 D-4: the HRRR unit check also covers cached files (no model run)
+
+Bug: the ceiling added on 2026-11-28 (100,000 µg/m³ near-surface, 100,000 mg/m² column)
+ran only while a field was being extracted. `build-table` reads cached files, so the
+2024-25 caches, which are older than the ceiling, would have entered the test table
+unchecked unless someone remembered the manual check in the freeze checklist.
+`hrrr.load_cycles` now applies the same limits to every cached cycle and names the file.
+
+Checked today on 2020-2023 data only: all 612 cached cycles load (largest smoke value
+5,543 µg/m³, largest column 10,048 mg/m²), and the 2023 table rebuilt with this code
+equals `table_calibrate` exactly (65,025 rows, 49 columns). The 2024-25 files were not
+opened, so whether they pass is not known. Limit of the check: it sees the values at the
+monitors, so a wrongly scaled field that stays under the ceiling at all of them would
+still pass.
+
+ACCEPTANCE: not a model change (input check, its test and text only).

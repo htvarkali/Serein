@@ -72,6 +72,8 @@ Either way, update answer 23 in `docs/drafts/judge_qa_prep.md` to match.
       `docs/CODE_REVIEW_2026-11-27.md` on the data machine; expect 0 files.
       2026-12-13: 0 of 612 files for 2020-2023. The 2024-25 files were not opened; they
       still need it, after the freeze and before they are scored.
+      2026-12-23: `build-table` now makes this check itself on every cached file and
+      stops with the file name, so step 0 of the final evaluation covers 2024-25.
 - [ ] Code review item 3 (development coverage): the README and Brief describe the
       89-91% coverage as development-only (they do; recheck after any rerun).
 - [ ] Item 5 (equity edge): run `uv run python -m serein.eval.equity` and read

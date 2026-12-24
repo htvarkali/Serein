@@ -100,7 +100,13 @@ def case_study(run: Path, point_id: str, lead: int = 1, out: Path | None = None)
     d = pr[pr["point_id"] == point_id].sort_values("issue_date")
     if d.empty:
         return
-    t = pd.to_datetime(d["issue_date"]) + pd.Timedelta(days=lead)
+    # The final test scores two seasons: an empty row after each one stops the lines and
+    # the 90% range there, instead of drawing a forecast across the unscored winter.
+    d = d.assign(issue_date=pd.to_datetime(d["issue_date"]))
+    ends = d.groupby(d["issue_date"].dt.year)["issue_date"].max().iloc[:-1]
+    breaks = pd.DataFrame({"issue_date": ends + pd.Timedelta(days=1)})
+    d = pd.concat([d, breaks], ignore_index=True).sort_values("issue_date", kind="stable")
+    t = d["issue_date"] + pd.Timedelta(days=lead)
     fig, ax = plt.subplots(figsize=(9, 3.8))
     ax.fill_between(t, d[f"smokecast_lo_L{lead}"], d[f"smokecast_hi_L{lead}"],
                     color=COLORS["smokecast"], alpha=0.18, lw=0, label="SmokeCast 90% range")

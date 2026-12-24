@@ -1914,3 +1914,32 @@ monitors, so a wrongly scaled field that stays under the ceiling at all of them 
 still pass.
 
 ACCEPTANCE: not a model change (input check, its test and text only).
+
+## 2026-12-24 D-4: the case-study figure stops between seasons (no model run)
+
+Bug: every development run scores one season, but the final run scores two. The case-study
+figure of final step 5 drew one line through all its forecasts, so it would have joined
+October 2024 to June 2025 with an invented forecast and 90% range. It now stops at the end
+of each season.
+
+Checked today on 2023 data only: the predictions of `west_us_dev` were copied into two
+made-up seasons and all figures of step 5 were drawn from them. The old code shows the
+false line, the new code does not, and the new test fails on the old code. On the
+one-season run itself the old and new case-study figures are pixel for pixel the same.
+
+Found at the same time, not changed: a question for the team before the freeze. The
+comparison with EPA (`compare_with_epa`, protocol metric 3 and the impact numbers) counts
+a SmokeCast warning when the rule of section 6b says so OR when the median forecast is
+already at or above 35.5 µg/m³. Section 6b names only the rule. The two differ only at a
+lead whose cut-off is above 0.5. On `west_us_dev` that is day 0 alone (cut-off 0.55):
+
+| Day 0, reporting areas (224 events) | Hits | False alarms | CSI |
+|---|---|---|---|
+| Rule or orange median (the code now) | 174 | 35 | 0.672 |
+| Rule alone (the text of 6b) | 172 | 30 | 0.677 |
+
+Days 1-3 are identical, so the published day 1 and day 2 numbers do not depend on it. The
+final run tunes its own cut-offs, so a day 1 or day 2 cut-off above 0.5 is possible there.
+Either the text or the code should be changed before the freeze, not after the result.
+
+ACCEPTANCE: not a model change (figure code, its test and text only).

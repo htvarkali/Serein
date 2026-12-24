@@ -79,6 +79,11 @@ Either way, update answer 23 in `docs/drafts/judge_qa_prep.md` to match.
 - [ ] Item 5 (equity edge): run `uv run python -m serein.eval.equity` and read
       `edge_check.csv`; if the lowest-income fifth's share would change, update
       `docs/EQUITY.md` and judge Q&A answer 11.
+- [ ] Warning rule in the comparison with EPA (found 2026-12-24, `docs/EXPERIMENTS.md`):
+      the code also counts an orange median forecast as a warning, section 6b names only
+      the probability cut-off. Decide which one is meant and make the text and the code
+      agree. On the 2023 development run only day 0 differs (174 vs. 172 hits, 35 vs. 30
+      false alarms).
 - [ ] Section 6b lists the settings the final run uses, and `configs/west_us.yaml` on
       main matches it (with `fire_lag_hours` set as decided above).
 - [ ] The test feature table has not been built (`data/processed/west_us/table_test.parquet`

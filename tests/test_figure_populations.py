@@ -85,3 +85,29 @@ def test_plots_name_the_actual_mixed_baseline(saved_run, monkeypatch, renderer):
         case_study(saved_run, "A")
     assert "NOAA/persistence fallback" in captured
     assert "Best NOAA forecast" not in captured
+
+
+def test_case_study_does_not_draw_a_forecast_between_two_seasons(saved_run, monkeypatch):
+    first, second = predictions(), predictions()
+    second["issue_date"] = pd.date_range("2024-06-01", periods=8)
+    pd.concat([first, second]).to_parquet(saved_run / "predictions.parquet", index=False)
+    captured = {}
+
+    def save(fig, *args, **kwargs):
+        ax = fig.axes[0]
+        captured["lines"] = {line.get_label(): (pd.DatetimeIndex(line.get_xdata()),
+                                                np.asarray(line.get_ydata(), float))
+                             for line in ax.lines}
+        captured["ranges"] = [path.get_extents() for path in ax.collections[0].get_paths()]
+
+    monkeypatch.setattr(Figure, "savefig", save)
+    case_study(saved_run, "A")
+    for label in ("SmokeCast (ours)", "NOAA/persistence fallback"):
+        t, y = captured["lines"][label]
+        # Two neighboring drawn points are never in different years.
+        joined = np.isfinite(y[:-1]) & np.isfinite(y[1:])
+        assert (t.year[:-1] == t.year[1:])[joined].all()
+        assert joined.any()
+    assert captured["ranges"] and all(box.width < 10 for box in captured["ranges"])
+    # Every scored forecast is still drawn.
+    assert np.isfinite(captured["lines"]["SmokeCast (ours)"][1]).sum() == 16

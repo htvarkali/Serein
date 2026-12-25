@@ -1943,3 +1943,28 @@ final run tunes its own cut-offs, so a day 1 or day 2 cut-off above 0.5 is possi
 Either the text or the code should be changed before the freeze, not after the result.
 
 ACCEPTANCE: not a model change (figure code, its test and text only).
+
+## 2026-12-25 D-4: the final-test lock covers a crash and a forced rerun (no experiment)
+
+Bug: the final backtest wrote its test scores first and its lock file last. The step in
+between, the EPA comparison, has never read 2024-25 files, so a crash there was possible
+and would have left test scores without a lock. A rerun with `--force` also wrote over the
+first result, although protocol section 7 says both are reported. The lock now comes just
+before the first score, and a forced rerun first moves the earlier folder to
+`west_us_final_run1`.
+
+Checked today:
+
+- Three new tests run the final mode on small made-up tables in a temporary folder: a
+  crash after the first score, a crash during training, and forced reruns. The first and
+  third fail on the old code.
+- A development run on the real 2023 weeks (`base_20261225`, no GBM or no-graph model)
+  equals `base_20261213` exactly: all 32,725 rows of predictions, the score tables, the
+  conformal offsets and the warning settings. It writes no lock.
+
+Limits: the lock belongs to one run name, so a final run under a new `--tag` is not
+stopped by it, and `serein transfer` has no lock and writes over an earlier result. Both
+still depend on running each step of protocol section 6 once. No final or transfer command
+was run on real data.
+
+ACCEPTANCE: not a model change (run-folder handling, its test and text only).

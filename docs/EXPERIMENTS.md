@@ -1968,3 +1968,27 @@ still depend on running each step of protocol section 6 once. No final or transf
 was run on real data.
 
 ACCEPTANCE: not a model change (run-folder handling, its test and text only).
+
+## 2026-12-26 D-4: the transfer test gets the same one-time lock (no experiment)
+
+Bug: the 2026-12-25 record noted that the Northeast transfer command has no lock and writes
+over an earlier result, although protocol section 6 says it runs once and section 7 says
+both results are reported after a bug fix. It now writes a lock just before its first score
+is saved, refuses a second run, and moves the earlier folder aside in a forced one.
+
+Checked today:
+
+- A new test on made-up data: a crash before any score can be started again, a second run
+  is refused, a forced rerun that stops early leaves the first result and its lock, and a
+  finished forced rerun keeps the first result in `_run1`. The scoring lines of the command
+  were not touched.
+- The report commands of final step 5 (`final_report`, `comparison`, `impact`) were run on
+  the 2023 predictions of `west_us_dev` copied into two made-up seasons, the shape of the
+  final test. All finish; the RMSEs and mean loss differences equal the one-season run and
+  `final_report` lists both years. `impact` reads the saved EPA table, which has no
+  seasons, so for it this checks only that it runs. No bug found there.
+
+Limits: a lock belongs to one output folder, so a transfer run from another West run or
+under another `--tag` is not stopped by it. No final or transfer command was run.
+
+ACCEPTANCE: not a model change (run-folder handling, its test and text only).

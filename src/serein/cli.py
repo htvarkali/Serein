@@ -182,7 +182,7 @@ def cmd_transfer(args):
     from serein.eval.transfer import run_transfer
 
     run_transfer(load_study(args.config), REPO_ROOT / "outputs" / "backtest" / args.run,
-                 split=args.split, tag=args.tag)
+                 split=args.split, tag=args.tag, force=args.force)
 
 
 def cmd_purpleair(args):
@@ -352,6 +352,8 @@ def main(argv=None):
     sp.add_argument("--run", required=True, help="folder in outputs/backtest/")
     sp.add_argument("--split", default="test")
     sp.add_argument("--tag", default="")
+    sp.add_argument("--force", action="store_true",
+                    help="run again after a bug fix; the earlier result is kept")
     sp.set_defaults(fn=cmd_transfer)
 
     sp = sub.add_parser("purpleair", help="PurpleAir tools")

@@ -164,7 +164,9 @@ def test_transfer_warns_with_the_west_cutoffs(monkeypatch, tmp_path):
 
     def warnings_with(cutoff):
         (tmp_path / "run" / "warn_cutoffs.json").write_text(json.dumps({"1": cutoff}))
-        return transfer.run_transfer(study, tmp_path / "run").set_index("model")
+        # One output folder per cut-off: a second run into the same folder is refused.
+        return transfer.run_transfer(study, tmp_path / "run",
+                                     tag=f"cutoff_{cutoff}").set_index("model")
 
     res = warnings_with(0.25)
     assert res.loc["smokecast", "usg_pod"] == 0.0
@@ -180,3 +182,63 @@ def test_transfer_warns_with_the_west_cutoffs(monkeypatch, tmp_path):
     (tmp_path / "run" / "warn_cutoffs.json").unlink()
     with pytest.raises(FileNotFoundError):
         transfer.run_transfer(study, tmp_path / "run")
+
+
+def test_transfer_runs_once_and_a_forced_rerun_keeps_the_first_result(monkeypatch, tmp_path):
+    tab = pd.DataFrame({"point_id": ["site"], "kind": ["epa"],
+                        "issue_date": ["2023-06-01"], "y_L1": [10.0]})
+    points = pd.DataFrame({"point_id": ["site"], "lat": [40.0], "lon": [-75.0]})
+    graph_data = SimpleNamespace(
+        X=np.zeros((1, 1, 1)), wind=np.zeros((1, 1, 2)), base=np.zeros((1, 1, 1)),
+        row_index=np.array([[0]]),
+    )
+    calibration = SimpleNamespace(apply=lambda lo, hi, mid: (lo, hi))
+    scale = [1.0]
+
+    def model(*args):
+        return torch.log1p(scale[0] * torch.tensor([[[[5., 8., 12., 13., 15.]]]]))
+
+    monkeypatch.setattr(transfer, "load_artifacts", lambda path: (model, None, calibration, None))
+    monkeypatch.setattr(transfer.pd, "read_parquet", lambda path: tab.copy())
+    monkeypatch.setattr(transfer, "load_points", lambda name: points)
+    monkeypatch.setattr(transfer, "to_graph_data", lambda *args: graph_data)
+    monkeypatch.setattr(transfer, "baselines", lambda *args: {})
+    monkeypatch.setattr(transfer, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(transfer, "processed_dir", lambda study: tmp_path)
+    monkeypatch.setattr(transfer, "_git_rev", lambda: "abc1234")
+    study = SimpleNamespace(name="synthetic", raw={"graph": {"k_neighbors": 0, "max_km": 100}})
+    out = tmp_path / "outputs" / "transfer" / "synthetic_run"
+
+    def stop(*args, **kwargs):
+        raise RuntimeError("stopped")
+
+    def files(folder):
+        return {p.name: p.read_bytes() for p in folder.iterdir()}
+
+    # A crash before any score is saved can be started again.
+    with monkeypatch.context() as m:
+        m.setattr(transfer, "warning_scores", stop)
+        with pytest.raises(RuntimeError, match="stopped"):
+            transfer.run_transfer(study, tmp_path / "run")
+    assert not out.exists()
+
+    transfer.run_transfer(study, tmp_path / "run")
+    lock = json.loads((out / "FINAL_RUN_LOCK.json").read_text())
+    assert lock["code_version"] == "abc1234" and lock["west_run"] == "run"
+    first = files(out)
+    scale[0] = 2.0   # a second run would give other scores
+    with pytest.raises(SystemExit, match="already run"):
+        transfer.run_transfer(study, tmp_path / "run")
+    assert files(out) == first
+
+    # A forced re-run that stops early leaves the first result and its lock in place.
+    with monkeypatch.context() as m:
+        m.setattr(transfer, "warning_scores", stop)
+        with pytest.raises(RuntimeError, match="stopped"):
+            transfer.run_transfer(study, tmp_path / "run", force=True)
+    assert files(out) == first
+
+    transfer.run_transfer(study, tmp_path / "run", force=True)
+    assert files(out.with_name("synthetic_run_run1")) == first
+    assert (out / "metrics.csv").read_bytes() != first["metrics.csv"]
+    assert (out / "FINAL_RUN_LOCK.json").exists()

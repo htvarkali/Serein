@@ -84,6 +84,13 @@ Either way, update answer 23 in `docs/drafts/judge_qa_prep.md` to match.
       the probability cut-off. Decide which one is meant and make the text and the code
       agree. On the 2023 development run only day 0 differs (174 vs. 172 hits, 35 vs. 30
       false alarms).
+- [ ] Monitors in Canada and Mexico (found 2026-12-27, `docs/EXPERIMENTS.md`): AirNow
+      carries them, so they are scored as "EPA monitors": 8 of 425 in the West, 22 of 176
+      in the Northeast check. Protocol section 2 now says so. Decide whether to keep them
+      (nothing to do) or to score U.S. monitors only (a code change and new development
+      numbers before the freeze). In the West it moves SmokeCast's development RMSE by less than 0.1
+      µg/m³ at leads 0-3; for the Northeast the effect is not known. If they stay, call that
+      check "the Northeast U.S. and nearby Canada" in the Brief and the video.
 - [ ] Section 6b lists the settings the final run uses, and `configs/west_us.yaml` on
       main matches it (with `fire_lag_hours` set as decided above).
 - [ ] The test feature table has not been built (`data/processed/west_us/table_test.parquet`

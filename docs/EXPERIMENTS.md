@@ -1992,3 +1992,41 @@ Limits: a lock belongs to one output folder, so a transfer run from another West
 under another `--tag` is not stopped by it. No final or transfer command was run.
 
 ACCEPTANCE: not a model change (run-folder handling, its test and text only).
+
+## 2026-12-27 D-4: which monitors the protocol scores (no experiment)
+
+Bug (text): the protocol says "EPA monitors" and "Northeast US". The points registries hold
+every monitor in EPA's AirNow feed inside the region's box, and that feed includes Canadian
+and Mexican monitors. Found by reading the final evaluation code path and then listing the
+registries; protocol section 2 now describes what is scored. No code changed.
+
+Checked today (registries and saved 2023 development predictions only):
+
+- West: 8 of 425 monitors, 5 on Vancouver Island and 3 in Tijuana and Mexicali. Northeast
+  registry: 22 of 176, all in Ontario and Quebec. The monitor ID codes and the U.S. state
+  boundaries (more than 2 km outside) pick exactly the same monitors.
+- Dev run `base_20261213`, rows where SmokeCast, NOAA and the observation all exist:
+
+| Lead | All monitors: SmokeCast / NOAA | Without the 8: SmokeCast / NOAA | Difference without the 8 (95% interval) |
+|---|---|---|---|
+| 0 | 4.36 / 10.14 | 4.39 / 10.21 | -5.82 (-8.55, -3.32) |
+| 1 | 7.78 / 11.02 | 7.82 / 11.10 | -3.28 (-4.65, -1.77) |
+| 2 | 9.72 / 12.35 | 9.77 / 12.44 | -2.67 (-3.87, -1.49) |
+| 3 | 11.40 / 15.48 | 11.48 / 15.60 | -4.11 (-7.04, -1.77) |
+
+  The model was not retrained: the 8 monitors are left out of the scoring only.
+
+- Comparison with EPA's forecast, 2023 files: the only area across the border with a
+  forecast is Mexicali, which has no observed AQI, and Tijuana has the reverse, so neither
+  was scored. In 2024-25 an area with both would be scored; those files were not opened.
+
+Also checked, no change needed: 6 of the 85 hidden monitors have a visible monitor within
+0.5 km (3 of them within 0.1 km), so they are not really places without a sensor nearby.
+Run `holdout_base_20261213`, hidden monitors, all rows: RMSE 6.99 / 8.53 / 10.05 / 11.52
+for all 85, and 6.89 / 8.64 / 10.21 / 11.73 for the 79 without such a neighbor. The metric
+does not look better because of them.
+
+Limits: the Northeast table has not been built, so how much its 22 Canadian monitors matter
+is not known. No final or transfer command was run and no 2024-25 file was opened.
+
+ACCEPTANCE: not a model change (protocol text and records only).

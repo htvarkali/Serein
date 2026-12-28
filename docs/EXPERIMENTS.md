@@ -2030,3 +2030,33 @@ Limits: the Northeast table has not been built, so how much its 22 Canadian moni
 is not known. No final or transfer command was run and no 2024-25 file was opened.
 
 ACCEPTANCE: not a model change (protocol text and records only).
+
+## 2026-12-28 D-4: which days at the season edges are scored (no experiment)
+
+Bug (text): protocol section 2 said the last issue days of October lose the leads that fall
+in November. October 31 itself is never scored either. A Pacific-time day ends at 08:00 UTC
+of the next day, and there is no November 1 file, so October 31 has at most 16 hours (17 in
+Mountain time) against the 18 that section 4 asks for. Section 2 now says this. No code changed.
+
+Checked today (2021-2023 tables and one saved development run; for 2024-25 file names only):
+
+- Last day with a target: October 30 at every lead in 2021, 2022 and 2023. Issue days with
+  a target at leads 0-3: 152 / 151 / 150 / 149 in each season.
+- June 1 in each season: 0 monitors with a previous-day reading, 0 with a smoke map, 17 of
+  24 recent hours at most. So June 1 has no `persistence`, no lead-3 `noaa_best`, and is
+  left out of the smoke-day scores. From June 2 on the smoke map is there.
+- Run `base_20261213`: the last scored day is October 30 at leads 1-3 (October 29 at lead 0,
+  because October 30 starts an even week). No scored number changes.
+- The 2024 and 2025 folders start and end on the same days as 2021-2023 (June 1 to October
+  31, plus the May 31 fire file), so the final test has the same edges.
+
+Also checked, no change needed: the comparison with EPA joins monitors to reporting areas by
+area and state, and 24 of the 425 West monitors have no state in the registry (they have no
+readings in 2021-2023). 11 of them are in an area EPA forecasts, and each of those area names
+belongs to one state only in the 2021-2023 forecast files, so the code finds the state and
+none is dropped. In 2024-25 a name shared by two states would be skipped with a warning; those
+files were not opened.
+
+Limit: nothing here shows how complete the 2024-25 files are inside.
+
+ACCEPTANCE: not a model change (protocol text and records only).

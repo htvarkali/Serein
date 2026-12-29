@@ -2060,3 +2060,27 @@ files were not opened.
 Limit: nothing here shows how complete the 2024-25 files are inside.
 
 ACCEPTANCE: not a model change (protocol text and records only).
+
+## 2026-12-29 D-4: the transfer test refuses uncommitted code (no experiment)
+
+Bug: the final backtest refuses to score while the code or settings differ from the last
+commit. The Northeast transfer command, also a one-time test, only noted "+ uncommitted
+changes" in its lock file and went on. It now stops with the same message before it reads
+the model or the table, also in a forced rerun.
+
+This can happen in practice: on 2026-12-10 the main clone had an uncommitted settings change.
+
+Checked today:
+
+- A new test on made-up input fails on the old code (it goes on to read its inputs) and
+  passes on the new code. The scoring lines of the command were not touched.
+- Read again against the protocol, no other bug found: the final backtest and its default
+  settings (section 6b), `final_report`, `comparison`, `figures`, `impact` and the live
+  scoreboard rules of section 7b. The final commands in the README equal those in section 6.
+- By file name only, the main clone has the 30 June 2023 HRRR and AQM files that the
+  Northeast table needs. They were not opened.
+
+Limit: the check compares with the last local commit. It cannot see whether that commit was
+pushed, and it does not record uncommitted code used earlier to build the feature table.
+
+ACCEPTANCE: not a model change (a run check, its test and text only).

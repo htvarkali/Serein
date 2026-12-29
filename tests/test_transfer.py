@@ -10,6 +10,12 @@ from serein.eval import transfer
 
 
 @pytest.fixture(autouse=True)
+def committed_code(monkeypatch):
+    """These tests must also run while the code is being edited."""
+    monkeypatch.setattr(transfer, "_code_is_dirty", lambda: False)
+
+
+@pytest.fixture(autouse=True)
 def west_cutoffs(tmp_path):
     """Every trained run folder holds the warning cut-offs the backtest tuned."""
     (tmp_path / "run").mkdir()
@@ -242,3 +248,18 @@ def test_transfer_runs_once_and_a_forced_rerun_keeps_the_first_result(monkeypatc
     assert files(out.with_name("synthetic_run_run1")) == first
     assert (out / "metrics.csv").read_bytes() != first["metrics.csv"]
     assert (out / "FINAL_RUN_LOCK.json").exists()
+
+
+def test_transfer_refuses_uncommitted_code_before_reading_anything(monkeypatch, tmp_path):
+    def read(*args):
+        raise AssertionError("the transfer test read its inputs")
+
+    monkeypatch.setattr(transfer, "_code_is_dirty", lambda: True)
+    monkeypatch.setattr(transfer, "load_artifacts", read)
+    monkeypatch.setattr(transfer.pd, "read_parquet", read)
+    monkeypatch.setattr(transfer, "REPO_ROOT", tmp_path)
+    study = SimpleNamespace(name="synthetic", raw={})
+    for force in (False, True):
+        with pytest.raises(SystemExit, match="Commit"):
+            transfer.run_transfer(study, tmp_path / "run", force=force)
+    assert not (tmp_path / "outputs").exists()

@@ -10,6 +10,7 @@ climatology is "missing", exactly like an unseen site during training (node mask
 
 This is a TEST. Run it once, after the final West run, and report it as is. A lock file in
 the output folder records the run; a second run needs --force and keeps the first result.
+Like the final backtest, it refuses to run on uncommitted code.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import torch
 from serein.config import REPO_ROOT, Study
 from serein.data.points import load_points
 from serein.eval.backtest import (
+    _code_is_dirty,
     _git_rev,
     _keep_earlier_final_run,
     prob_exceed,
@@ -48,6 +50,10 @@ def run_transfer(study: Study, run_dir: Path, split: str = "test", tag: str = ""
     if lock.exists() and not force:
         raise SystemExit(f"Transfer test already run ({lock}). Re-running needs --force and "
                          "a note in docs/BACKTEST_PROTOCOL.md explaining why.")
+    if _code_is_dirty():
+        # Same rule as the final backtest: the commit is the proof of what was run.
+        raise SystemExit("Commit (and push) the code before the transfer test: src/, configs/, "
+                         "scripts/ or the lock files have uncommitted changes.")
     code_version = _git_rev()
     model, prep, cqr, _meta = load_artifacts(run_dir)
     cutoffs = warn_cutoffs(run_dir)

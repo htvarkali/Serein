@@ -12,9 +12,11 @@ Splitting the calibration season by ISO week:
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import warnings
 from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -195,6 +197,21 @@ def warning_scores(warn: np.ndarray, obs: np.ndarray, thr: float = 35.5) -> dict
             "usg_csi": hit / (hit + miss + fa) if hit + miss + fa else np.nan}
 
 
+def _keep_earlier_final_run(out_dir: Path) -> Path:
+    """Move a finished final run aside before a forced re-run, so both can be reported.
+
+    The new folder starts with a copy of the lock: a re-run that stops early must not
+    make it look as if the test seasons had never been scored.
+    """
+    n = 1
+    while (kept := out_dir.with_name(f"{out_dir.name}_run{n}")).exists():
+        n += 1
+    out_dir.rename(kept)
+    out_dir.mkdir()
+    shutil.copy2(kept / "FINAL_RUN_LOCK.json", out_dir)
+    return kept
+
+
 def run_backtest(study: Study, args) -> dict:
     final = bool(getattr(args, "final", False))
     tag = args.tag or ("final" if final else "dev")
@@ -225,13 +242,17 @@ def run_backtest(study: Study, args) -> dict:
             # The commit is the proof of what was run: no final test on unsaved code.
             raise SystemExit("Commit (and push) the code before the final test: src/, configs/, "
                              "scripts/ or the lock files have uncommitted changes.")
+        if lock.exists():
+            # Protocol section 7: a re-run after a bug fix reports BOTH results.
+            log(f"earlier final run kept in {_keep_earlier_final_run(out_dir)}")
     else:
         test = conf  # dev mode: score on odd weeks of the calibration season
         conf = val   # ...and calibrate intervals on the even weeks
 
     leads = leads_of(train)
     log(f"# Serein backtest ({'FINAL' if final else 'dev'}) - {datetime.now():%Y-%m-%d %H:%M}")
-    log(f"code version: {_git_rev()}")
+    code_version = _git_rev()
+    log(f"code version: {code_version}")
     log(f"rows: train {len(train)}, val {len(val)}, conf {len(conf)}, test {len(test)}; leads {leads}")
 
     pts = load_points(study.name).set_index("point_id")
@@ -375,6 +396,12 @@ def run_backtest(study: Study, args) -> dict:
         preds_q["gbm"], levels["gbm"] = q_te, GBM_QUANTILES
 
     # ---- Score ---------------------------------------------------------------
+    if final:
+        # Written before the first test score exists, so a crash further down cannot
+        # leave scores on disk without the lock.
+        lock.write_text(json.dumps(
+            {"run_at": datetime.now().isoformat(), "code_version": code_version,
+             "test_split": study.raw["split"]["test"]}, indent=1))
     obs = test[[f"y_L{lead}" for lead in leads]].to_numpy(dtype=float)
     dates = test["issue_date"].to_numpy()
     base_preds = baselines(test, prep, leads)
@@ -504,10 +531,6 @@ def run_backtest(study: Study, args) -> dict:
         log(epa.round(3).to_string(index=False))
     (out_dir / "report.md").write_text("\n".join(log_lines), encoding="utf-8")
     (out_dir / "conformal.json").write_text(json.dumps(cqr_store, indent=1))
-    if final:
-        (out_dir / "FINAL_RUN_LOCK.json").write_text(json.dumps(
-            {"run_at": datetime.now().isoformat(), "code_version": _git_rev(),
-             "test_split": study.raw["split"]["test"]}, indent=1))
     log(f"\nwrote {out_dir}")
     return {"metrics": met, "h2h": h2h, "epa": epa}
 

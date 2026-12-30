@@ -19,6 +19,8 @@ from serein.eval.episode_inputs import _choices, _load_predictions, _observation
 KEYS = ["point_id", "valid_date"]
 CATALOG_COLUMNS = ["episode_id", "point_id", "start_date", "end_date", "n_days",
                    "observed_peak", "observed_peak_date", "left_censored", "right_censored"]
+# Morning persistence exists for leads 0-1 only, so it would empty the common population.
+DEFAULT_MODELS = ("smokecast", *(b for b in BASELINES if b != "persistence_morning"))
 SCORE_COLUMNS = ["episode_id", "model", "lead", "n_forecasts", "status", "predicted_peak",
                  "predicted_peak_date", "peak_ratio", "peak_bias", "peak_timing_error_days",
                  "prediction_at_observed_peak", "observed_peak_ratio", "first_warning_date",
@@ -133,7 +135,7 @@ def analyze_episodes(predictions: pd.DataFrame, *, models=None, leads=None,
                              if (match := re.fullmatch(r"y_L(\d+)", str(column))))
     leads = _choices(available_leads if leads is None else leads, "leads", integers=True)
     if models is None:
-        models = [model for model in ("smokecast", *BASELINES) if all(
+        models = [model for model in DEFAULT_MODELS if all(
             f"{model}_L{lead}" in predictions for lead in leads)]
     models = _choices(models, "models")
     for lead in leads:

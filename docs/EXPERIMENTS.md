@@ -1842,3 +1842,287 @@ The 10-line check of the code review was run on the 612 cached HRRR files of the
 2024-25 caches were not opened. The extraction has stopped on such values since
 2026-11-28, but the 2024-25 caches are older than that, so they still need the check
 once the protocol is frozen and before they are scored.
+
+## 2026-12-19 D-4: bug fixes in the final scoring steps (no model run)
+
+The 2026-12-14 branch with these changes (`conrad/d4-final-steps-land`) never reached
+main, and after Dec 17 only bug fixes go in. Its three bug fixes were put on current main
+as "Fix" commits: `persistence_morning` in the Diebold-Mariano family, the hidden
+monitors reported alone by `final_report`, and the Northeast table build in step 4. Its
+other additions (the step 0 hash check, the "Monitors scored" paragraph in section 2, the
+freeze checklist notes) are new rules rather than fixes and were left for the team to
+take into the freeze commit if they want them.
+
+Checked today on copies of saved development runs (2023 only):
+
+- `final_report` on `west_us_holdout_base_20261213`: hidden-monitor RMSE 6.993 / 8.528 /
+  10.048 / 10.668 (paired with NOAA) against NOAA 10.456 / 11.136 / 11.926 / 14.102,
+  the same as the 2026-12-15 record. The redrawn 85 monitors reproduced the run's own
+  hidden-monitor scores, and the headline now says the run is secondary.
+- `comparison` on `west_us_base_20261213`: `persistence_morning` rows are present at every
+  lead; this run has no GBM and no no-graph model, so its family is 24.
+
+ACCEPTANCE: not a model change (scoring-report code and protocol text only; no configs, model code, tables or scored numbers changed).
+
+## 2026-12-21 D-4: archive hashes cover the whole model export (no model run)
+
+Bug: protocol section 7 says the final run's files are hashed so anyone can reproduce the
+numbers, but `final_report` hashed `smokecast.pt` without `artifacts.pkl` (the fitted input
+scaling and conformal offsets) and without the calibration-row settings
+(`warn_cutoffs.json`, `prob_recal.json`, `flag_width.json`). It now hashes every file the
+backtest writes into the run folder; a test checks the list against the backtest code.
+
+Checked today on a copy of the saved 2023 development run `west_us_dev` (the only saved run
+with GBM and no-graph columns, the shape of the final run): `final_report` gives the same
+summary before and after the change (lead 1-2 differences -3.25 (-4.60, -1.75) and
+-2.63 (-3.78, -1.48)), with 13 run files plus the table now hashed; `comparison` gives
+32 comparisons (8 competitors x 4 leads, `persistence_morning` included); `figures` and
+`impact` run without errors. No final or transfer command was run.
+
+ACCEPTANCE: not a model change (report code, its test and protocol text only).
+
+## 2026-12-22 D-4: the transfer test applies the West warning cut-offs (no model run)
+
+Bug: protocol section 2 says the Northeast check uses the West-calibrated warning cut-offs
+unchanged, but `run_transfer` never read them. The one-time run would have reported
+warnings from the point forecast only (median at or above 35.5 µg/m³), which is not the
+warning rule of 6b. On the 2023 West dev weeks the two differ most at day 3: hit rate 0.42
+for the point forecast, 0.55 for the rule. It now writes `smokecast_warnrule` rows to
+`metrics.csv` from the run's own `warn_cutoffs.json`; everything it wrote before is unchanged.
+
+Checked today without the Northeast data and without the transfer command: the scoring
+function was called on the odd ISO weeks of the 2023 West table with the saved run
+`west_us_base_20261213`, whose backtest scored the same rows. The warning events, hit rate,
+false-alarm ratio and CSI are identical at all 4 leads; row counts are identical, and RMSE,
+coverage and the point-forecast warning scores agree within 4e-7.
+
+ACCEPTANCE: not a model change (scoring-report code, its test and protocol text only).
+
+## 2026-12-23 D-4: the HRRR unit check also covers cached files (no model run)
+
+Bug: the ceiling added on 2026-11-28 (100,000 µg/m³ near-surface, 100,000 mg/m² column)
+ran only while a field was being extracted. `build-table` reads cached files, so the
+2024-25 caches, which are older than the ceiling, would have entered the test table
+unchecked unless someone remembered the manual check in the freeze checklist.
+`hrrr.load_cycles` now applies the same limits to every cached cycle and names the file.
+
+Checked today on 2020-2023 data only: all 612 cached cycles load (largest smoke value
+5,543 µg/m³, largest column 10,048 mg/m²), and the 2023 table rebuilt with this code
+equals `table_calibrate` exactly (65,025 rows, 49 columns). The 2024-25 files were not
+opened, so whether they pass is not known. Limit of the check: it sees the values at the
+monitors, so a wrongly scaled field that stays under the ceiling at all of them would
+still pass.
+
+ACCEPTANCE: not a model change (input check, its test and text only).
+
+## 2026-12-24 D-4: the case-study figure stops between seasons (no model run)
+
+Bug: every development run scores one season, but the final run scores two. The case-study
+figure of final step 5 drew one line through all its forecasts, so it would have joined
+October 2024 to June 2025 with an invented forecast and 90% range. It now stops at the end
+of each season.
+
+Checked today on 2023 data only: the predictions of `west_us_dev` were copied into two
+made-up seasons and all figures of step 5 were drawn from them. The old code shows the
+false line, the new code does not, and the new test fails on the old code. On the
+one-season run itself the old and new case-study figures are pixel for pixel the same.
+
+Found at the same time, not changed: a question for the team before the freeze. The
+comparison with EPA (`compare_with_epa`, protocol metric 3 and the impact numbers) counts
+a SmokeCast warning when the rule of section 6b says so OR when the median forecast is
+already at or above 35.5 µg/m³. Section 6b names only the rule. The two differ only at a
+lead whose cut-off is above 0.5. On `west_us_dev` that is day 0 alone (cut-off 0.55):
+
+| Day 0, reporting areas (224 events) | Hits | False alarms | CSI |
+|---|---|---|---|
+| Rule or orange median (the code now) | 174 | 35 | 0.672 |
+| Rule alone (the text of 6b) | 172 | 30 | 0.677 |
+
+Days 1-3 are identical, so the published day 1 and day 2 numbers do not depend on it. The
+final run tunes its own cut-offs, so a day 1 or day 2 cut-off above 0.5 is possible there.
+Either the text or the code should be changed before the freeze, not after the result.
+
+ACCEPTANCE: not a model change (figure code, its test and text only).
+
+## 2026-12-25 D-4: the final-test lock covers a crash and a forced rerun (no experiment)
+
+Bug: the final backtest wrote its test scores first and its lock file last. The step in
+between, the EPA comparison, has never read 2024-25 files, so a crash there was possible
+and would have left test scores without a lock. A rerun with `--force` also wrote over the
+first result, although protocol section 7 says both are reported. The lock now comes just
+before the first score, and a forced rerun first moves the earlier folder to
+`west_us_final_run1`.
+
+Checked today:
+
+- Three new tests run the final mode on small made-up tables in a temporary folder: a
+  crash after the first score, a crash during training, and forced reruns. The first and
+  third fail on the old code.
+- A development run on the real 2023 weeks (`base_20261225`, no GBM or no-graph model)
+  equals `base_20261213` exactly: all 32,725 rows of predictions, the score tables, the
+  conformal offsets and the warning settings. It writes no lock.
+
+Limits: the lock belongs to one run name, so a final run under a new `--tag` is not
+stopped by it, and `serein transfer` has no lock and writes over an earlier result. Both
+still depend on running each step of protocol section 6 once. No final or transfer command
+was run on real data.
+
+ACCEPTANCE: not a model change (run-folder handling, its test and text only).
+
+## 2026-12-26 D-4: the transfer test gets the same one-time lock (no experiment)
+
+Bug: the 2026-12-25 record noted that the Northeast transfer command has no lock and writes
+over an earlier result, although protocol section 6 says it runs once and section 7 says
+both results are reported after a bug fix. It now writes a lock just before its first score
+is saved, refuses a second run, and moves the earlier folder aside in a forced one.
+
+Checked today:
+
+- A new test on made-up data: a crash before any score can be started again, a second run
+  is refused, a forced rerun that stops early leaves the first result and its lock, and a
+  finished forced rerun keeps the first result in `_run1`. The scoring lines of the command
+  were not touched.
+- The report commands of final step 5 (`final_report`, `comparison`, `impact`) were run on
+  the 2023 predictions of `west_us_dev` copied into two made-up seasons, the shape of the
+  final test. All finish; the RMSEs and mean loss differences equal the one-season run and
+  `final_report` lists both years. `impact` reads the saved EPA table, which has no
+  seasons, so for it this checks only that it runs. No bug found there.
+
+Limits: a lock belongs to one output folder, so a transfer run from another West run or
+under another `--tag` is not stopped by it. No final or transfer command was run.
+
+ACCEPTANCE: not a model change (run-folder handling, its test and text only).
+
+## 2026-12-27 D-4: which monitors the protocol scores (no experiment)
+
+Bug (text): the protocol says "EPA monitors" and "Northeast US". The points registries hold
+every monitor in EPA's AirNow feed inside the region's box, and that feed includes Canadian
+and Mexican monitors. Found by reading the final evaluation code path and then listing the
+registries; protocol section 2 now describes what is scored. No code changed.
+
+Checked today (registries and saved 2023 development predictions only):
+
+- West: 8 of 425 monitors, 5 on Vancouver Island and 3 in Tijuana and Mexicali. Northeast
+  registry: 22 of 176, all in Ontario and Quebec. The monitor ID codes and the U.S. state
+  boundaries (more than 2 km outside) pick exactly the same monitors.
+- Dev run `base_20261213`, rows where SmokeCast, NOAA and the observation all exist:
+
+| Lead | All monitors: SmokeCast / NOAA | Without the 8: SmokeCast / NOAA | Difference without the 8 (95% interval) |
+|---|---|---|---|
+| 0 | 4.36 / 10.14 | 4.39 / 10.21 | -5.82 (-8.55, -3.32) |
+| 1 | 7.78 / 11.02 | 7.82 / 11.10 | -3.28 (-4.65, -1.77) |
+| 2 | 9.72 / 12.35 | 9.77 / 12.44 | -2.67 (-3.87, -1.49) |
+| 3 | 11.40 / 15.48 | 11.48 / 15.60 | -4.11 (-7.04, -1.77) |
+
+  The model was not retrained: the 8 monitors are left out of the scoring only.
+
+- Comparison with EPA's forecast, 2023 files: the only area across the border with a
+  forecast is Mexicali, which has no observed AQI, and Tijuana has the reverse, so neither
+  was scored. In 2024-25 an area with both would be scored; those files were not opened.
+
+Also checked, no change needed: 6 of the 85 hidden monitors have a visible monitor within
+0.5 km (3 of them within 0.1 km), so they are not really places without a sensor nearby.
+Run `holdout_base_20261213`, hidden monitors, all rows: RMSE 6.99 / 8.53 / 10.05 / 11.52
+for all 85, and 6.89 / 8.64 / 10.21 / 11.73 for the 79 without such a neighbor. The metric
+does not look better because of them.
+
+Limits: the Northeast table has not been built, so how much its 22 Canadian monitors matter
+is not known. No final or transfer command was run and no 2024-25 file was opened.
+
+ACCEPTANCE: not a model change (protocol text and records only).
+
+## 2026-12-28 D-4: which days at the season edges are scored (no experiment)
+
+Bug (text): protocol section 2 said the last issue days of October lose the leads that fall
+in November. October 31 itself is never scored either. A Pacific-time day ends at 08:00 UTC
+of the next day, and there is no November 1 file, so October 31 has at most 16 hours (17 in
+Mountain time) against the 18 that section 4 asks for. Section 2 now says this. No code changed.
+
+Checked today (2021-2023 tables and one saved development run; for 2024-25 file names only):
+
+- Last day with a target: October 30 at every lead in 2021, 2022 and 2023. Issue days with
+  a target at leads 0-3: 152 / 151 / 150 / 149 in each season.
+- June 1 in each season: 0 monitors with a previous-day reading, 0 with a smoke map, 17 of
+  24 recent hours at most. So June 1 has no `persistence`, no lead-3 `noaa_best`, and is
+  left out of the smoke-day scores. From June 2 on the smoke map is there.
+- Run `base_20261213`: the last scored day is October 30 at leads 1-3 (October 29 at lead 0,
+  because October 30 starts an even week). No scored number changes.
+- The 2024 and 2025 folders start and end on the same days as 2021-2023 (June 1 to October
+  31, plus the May 31 fire file), so the final test has the same edges.
+
+Also checked, no change needed: the comparison with EPA joins monitors to reporting areas by
+area and state, and 24 of the 425 West monitors have no state in the registry (they have no
+readings in 2021-2023). 11 of them are in an area EPA forecasts, and each of those area names
+belongs to one state only in the 2021-2023 forecast files, so the code finds the state and
+none is dropped. In 2024-25 a name shared by two states would be skipped with a warning; those
+files were not opened.
+
+Limit: nothing here shows how complete the 2024-25 files are inside.
+
+ACCEPTANCE: not a model change (protocol text and records only).
+
+## 2026-12-29 D-4: the transfer test refuses uncommitted code (no experiment)
+
+Bug: the final backtest refuses to score while the code or settings differ from the last
+commit. The Northeast transfer command, also a one-time test, only noted "+ uncommitted
+changes" in its lock file and went on. It now stops with the same message before it reads
+the model or the table, also in a forced rerun.
+
+This can happen in practice: on 2026-12-10 the main clone had an uncommitted settings change.
+
+Checked today:
+
+- A new test on made-up input fails on the old code (it goes on to read its inputs) and
+  passes on the new code. The scoring lines of the command were not touched.
+- Read again against the protocol, no other bug found: the final backtest and its default
+  settings (section 6b), `final_report`, `comparison`, `figures`, `impact` and the live
+  scoreboard rules of section 7b. The final commands in the README equal those in section 6.
+- By file name only, the main clone has the 30 June 2023 HRRR and AQM files that the
+  Northeast table needs. They were not opened.
+
+Limit: the check compares with the last local commit. It cannot see whether that commit was
+pushed, and it does not record uncommitted code used earlier to build the feature table.
+
+ACCEPTANCE: not a model change (a run check, its test and text only).
+
+## 2026-12-30 B-9a: map points get the inputs of a place without a sensor (no experiment)
+
+Bug: during training 15% of the sensors are hidden: all their sensor inputs become 0 and the
+missing flags become 1. The hidden-monitor test does the same. The map code did not. At a map
+point the count of hours read (`obs_n24`) went in as a known 0, and `hrrr_pm_L0`, `hrrr_pm_L1`
+(HRRR smoke plus the site's clean-air background) were filled with the average background and
+marked as known. `build_inputs` now hides these inputs as training does, also for the past days
+of a history model. Monitors are not touched.
+
+Checked today, on saved models only (nothing was trained). The 85 hidden monitors were treated
+as map points on the odd weeks of 2023, with the map's own graph, once with the old inputs and
+once with the fixed ones. RMSE by lead, and fixed minus old with the day-block interval:
+
+| Run | Old inputs | Fixed inputs | Lead 0 | Lead 1 | Lead 2 | Lead 3 |
+|---|---|---|---|---|---|---|
+| `holdout_base_20261213` | 7.61 / 8.70 / 10.21 / 11.87 | 7.15 / 8.54 / 10.09 / 11.47 | -0.46 (-0.88, -0.01) | -0.17 (-0.44, 0.12) | -0.12 (-0.36, 0.19) | -0.40 (-1.53, 0.36) |
+| `holdout_base_20261211` | 7.59 / 8.66 / 10.11 / 11.73 | 7.15 / 8.49 / 10.06 / 11.31 | -0.44 (-0.88, -0.00) | -0.17 (-0.45, 0.13) | -0.05 (-0.30, 0.21) | -0.41 (-1.66, 0.43) |
+| `holdout_ens25` | 7.58 / 8.72 / 10.14 / 12.05 | 7.04 / 8.59 / 10.10 / 11.43 | -0.54 (-1.02, -0.05) | -0.13 (-0.37, 0.10) | -0.04 (-0.17, 0.14) | -0.62 (-2.00, 0.25) |
+
+- Lower at every lead in all three runs, but only lead 0 is clear of 0. The runs share the same
+  days and monitors, so they are not three independent tests.
+- Coverage of the 90% range goes from 0.91-0.93 to 0.88-0.92. Not everything improves: at
+  lead 3 the error on days at or above 35.5 is 1.5 to 3 µg/m³ larger, and the warning CSI goes
+  up at some leads and down at others.
+- Maps of 2023-07-05, 2023-08-18 and 2023-09-20 (run `base_20261225`, 3,105 grid points): the
+  largest change at a monitor is 0. A typical grid point moves by 0.1 to 0.5 µg/m³, and 1% of
+  them by more than 10 to 27 on the smoky day. The share of map points flagged as low confidence
+  falls at every lead (Aug 18: 71 / 64 / 57 / 50% to 58 / 48 / 47 / 38%), so this bug
+  probably added to the high December share in README row W-8 (December was not rerun).
+
+Also checked, no change made: in the Northeast transfer test the monitors do have readings but
+no West history, so `hrrr_pm` uses the average West background there too. On the same 85
+monitors with their readings kept, hiding it changed RMSE by -0.10 to +0.19 with every interval
+across 0, so the transfer code stays as it is.
+
+Limits: the hidden monitors stand closer to other monitors than map points do (median 17 km against
+49 km). Maps made
+before this fix (the sample forecast in `app/sample/`, the August 2023 example and older live
+files on the website) keep the old values.
+
+ACCEPTANCE: not a model change (same trained model, no scored forecast changes).

@@ -286,19 +286,22 @@ result trustworthy to judges:
    uv run python -m serein.eval.final_report outputs/backtest/west_us_final --table data/processed/west_us/table_test.parquet
    uv run python -m serein.eval.final_report outputs/backtest/west_us_final_holdout --table data/processed/west_us/table_test.parquet
    uv run python -m serein.eval.final_report outputs/backtest/west_us_final_no_aqm --table data/processed/west_us/table_test.parquet
+   uv run python -m serein.eval.comparison outputs/backtest/west_us_final --output outputs/backtest/west_us_final/comparison.csv --daily-output outputs/backtest/west_us_final/comparison_daily.csv
    uv run python -m serein.eval.figures outputs/backtest/west_us_final
    uv run python -m serein.eval.impact outputs/backtest/west_us_final
    ```
 4. Run the out-of-region test once:
    ```bash
-   uv run serein build-table --config configs/northeast_2023.yaml --split test   # already built locally
+   uv run serein build-table --config configs/northeast_2023.yaml --split test
    uv run serein transfer --run west_us_final
    ```
 5. Report every number, including any where Serein loses. Update the results table
    above, `website/index.html`, and run `RUN=outputs/backtest/west_us_final ./scripts/build_website.sh`.
 
-`--final` writes a lock file; running it again requires `--force` plus a written reason
-in the protocol's change log.
+`--final` writes a lock file just before it scores the test seasons; running it again
+requires `--force` plus a written reason in the protocol's change log. A forced rerun first
+moves the earlier results to `outputs/backtest/west_us_final_run1`, because both are reported.
+The out-of-region test has the same lock in its own folder under `outputs/transfer/`.
 
 ## Timeline
 
@@ -375,7 +378,7 @@ checked against main on 2026-11-23.
 | B-7 | Node masking in training (hides readings and site history of 15% of sensors) | Done | Aadi-Tiwari | 2026-11-01 |
 | B-7b | Leave-sites-out test (`--holdout-sites 0.2`) | Done | Aadi-Tiwari | 2026-11-01 |
 | B-8 | Add PurpleAir nodes; measure how much low-cost sensors help (needs A-12, A-14). PurpleAir history costs money, so the free USFS AirFire temporary fire monitors were tried instead on 2026-11-25: they failed the acceptance rule both as inputs and as graph nodes, see [EXPERIMENTS.md](docs/EXPERIMENTS.md) (code on branches `b8-fire-monitors` and `gn-fire-monitors`). Free extra sensors do not improve the model | Done | Aadi-Tiwari | 2026-11-25 |
-| B-9a | Map v0: `serein map --date ...` on a 0.25° grid | Done | Aadi-Tiwari | 2026-11-01 |
+| B-9a | Map v0: `serein map --date ...` on a 0.25° grid. Bug fixed 2026-12-30: map points now get the inputs of a place without a sensor as in training; monitors unchanged ([experiment log](docs/EXPERIMENTS.md)) | Done | Aadi-Tiwari | 2026-11-01 |
 | B-9b | Kilometer-grid development forecasts, footprint maps and area-weighted tract summaries; exercised around Sacramento and Portland ([guide](docs/NEIGHBORHOOD_MAPS.md)) | Done | Aadi-Tiwari | 2026-11-06 |
 | B-10a | Graph vs. no-graph + settings sweep (`scripts/sweep_graph.sh`) | Done | Aadi-Tiwari | 2026-11-01 |
 | B-10b | Input ablations: sensors, HRRR, AQM matter most; fires and plumes help a little; wind-on-edges doesn't (table in `docs/METHODS.md`) | Done | Aadi-Tiwari | 2026-11-01 |
@@ -429,7 +432,7 @@ Both workflows are development diagnostics.
 | D-2 | Backtest runner with strict season split and a `--final` lock file | Done | Aadi-Tiwari | 2026-11-01 |
 | D-2b | Warning rule: warn when P(PM2.5 ≥ 35.5) beats a cut-off tuned on calibration weeks | Done | Aadi-Tiwari | 2026-11-01 |
 | D-3 | **(non-code)** PurpleAir research access: draft in `docs/drafts/purpleair_data_request.md`, not sent; someone must decide whether to send it | Blocked | | |
-| D-4 ⭐ | Read and **freeze** `docs/BACKTEST_PROTOCOL.md` before scoring the test seasons (the commit time is the proof) ([pre-freeze review](docs/drafts/protocol_review_2026-11-08.md), 2026-11-08). Review items 1-14 applied 2026-11-23 and the dev numbers rerun; change-log rows for the 2026-11-23 probability outputs added and the dev run reproduced on clean committed code 2026-11-25; what is left is the freeze commit itself ([freeze checklist](docs/drafts/freeze_checklist.md), 2026-11-27). Before freezing, decide item 1 of the [code review](docs/CODE_REVIEW_2026-11-27.md) (fire detections up to issue time with no posting delay; protocol section 3 says FIRMS, the code defaults to HMS). 2026-11-30: option B of the checklist (a 3-hour posting delay) measured on the dev and inner folds, numbers in the checklist and [EXPERIMENTS.md](docs/EXPERIMENTS.md): no consistent effect (day 3 better on dev, worse on the inner fold; hidden monitors 0.04-0.19 lower), so the choice between A and B is about wording and rerun effort, not the results; still a team decision. 2026-12-03: removing all fire inputs costs 0.7-3% (dev) and 0.5-6% (inner fold), the bound option A quotes. Both records reached main 2026-12-06. 2026-12-13: the 3-hour delay changes no 2023 input, because the detections it removes come from a satellite (Terra) that the fire files stop carrying in October 2022; the HRRR unit check found 0 bad files for 2020-2023 (2024-25 not opened) | Open | | |
+| D-4 ⭐ | Read and **freeze** `docs/BACKTEST_PROTOCOL.md` before scoring the test seasons (the commit time is the proof) ([pre-freeze review](docs/drafts/protocol_review_2026-11-08.md), 2026-11-08). Review items 1-14 applied 2026-11-23 and the dev numbers rerun; change-log rows for the 2026-11-23 probability outputs added and the dev run reproduced on clean committed code 2026-11-25; what is left is the freeze commit itself ([freeze checklist](docs/drafts/freeze_checklist.md), 2026-11-27). Before freezing, decide item 1 of the [code review](docs/CODE_REVIEW_2026-11-27.md) (fire detections up to issue time with no posting delay; protocol section 3 says FIRMS, the code defaults to HMS). 2026-11-30: option B of the checklist (a 3-hour posting delay) measured on the dev and inner folds, numbers in the checklist and [EXPERIMENTS.md](docs/EXPERIMENTS.md): no consistent effect (day 3 better on dev, worse on the inner fold; hidden monitors 0.04-0.19 lower), so the choice between A and B is about wording and rerun effort, not the results; still a team decision. 2026-12-03: removing all fire inputs costs 0.7-3% (dev) and 0.5-6% (inner fold), the bound option A quotes. Both records reached main 2026-12-06. 2026-12-13: the 3-hour delay changes no 2023 input, because the detections it removes come from a satellite (Terra) that the fire files stop carrying in October 2022; the HRRR unit check found 0 bad files for 2020-2023 (2024-25 not opened). 2026-12-19 (Aadi-Tiwari): three bugs in the final scoring steps fixed (Diebold-Mariano family, hidden-monitor report, Northeast table build), see the protocol change log. 2026-12-21 (Aadi-Tiwari): the archive hashes of the final run now cover `artifacts.pkl` and the calibration-row settings, not only `smokecast.pt` (protocol change log). 2026-12-22 (Aadi-Tiwari): the Northeast transfer scoring now applies the West warning cut-offs, as protocol section 2 says (protocol change log). 2026-12-23 (Aadi-Tiwari): building a table now stops on impossible smoke values in cached HRRR files, which covers the open 2024-25 unit check (protocol change log). 2026-12-24 (Aadi-Tiwari): the case-study figure no longer draws a forecast across the winter between the two test seasons (protocol change log); one more question for the team, the warning rule used in the EPA comparison, is in the freeze checklist. 2026-12-25 (Aadi-Tiwari): the final-test lock is now written before the first test score, and a forced rerun keeps the earlier results (protocol change log). 2026-12-26 (Aadi-Tiwari): the Northeast transfer test now has the same one-time lock (protocol change log). 2026-12-27 (Aadi-Tiwari): protocol section 2 now says that the scored monitors include 8 in Canada and Mexico (West) and 22 in Canada (Northeast check); whether to keep them is a team decision in the freeze checklist. 2026-12-28 (Aadi-Tiwari): protocol section 2 now says that October 31 is never scored and what June 1 lacks (protocol change log). 2026-12-29 (Aadi-Tiwari): the Northeast transfer test now refuses to run on uncommitted code, like the final backtest (protocol change log); the freeze itself is still the team's step | Open | | |
 | D-5 ⭐ | Run the final test once (`--final`), with day-bootstrap 95% CIs and a Diebold-Mariano test vs. each baseline | Open | | |
 | D-6a | Northeast June 2023 transfer test prepared: data downloaded, `serein transfer` built | Done | Aadi-Tiwari | 2026-11-01 |
 | D-6b ⭐ | Run the transfer test once, right after D-5 | Open | | |

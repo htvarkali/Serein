@@ -31,6 +31,16 @@ def is_sensor_feature(name: str) -> bool:
     return base.startswith((OBS_PREFIX, SITE_DERIVED_PREFIX)) or base in SITE_HISTORY
 
 
+def hide_sensor_features(X: np.ndarray, names: list[str], hide: np.ndarray) -> np.ndarray:
+    """Copy of X [N, ..., F] where the nodes in mask ``hide`` [N] look like a place with
+    no sensor: values 0 and missing flags 1, exactly as node masking does in training."""
+    X = X.copy()
+    for i, name in enumerate(names):
+        if is_sensor_feature(name):
+            X[hide, ..., i] = float(name.endswith("__missing"))
+    return X
+
+
 def target_cols(df: pd.DataFrame) -> list[str]:
     return sorted([c for c in df.columns if c.startswith("y_L")], key=lambda c: int(c[3:]))
 

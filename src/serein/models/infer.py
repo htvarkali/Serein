@@ -28,7 +28,12 @@ from serein.data.firms import bearing_rad, haversine_km
 from serein.data.points import load_points
 from serein.features.context import forecast_context, unavailable_context
 from serein.features.graph import Graph, build_knn_graph
-from serein.features.prepare import leads_of, neighbor_base, to_graph_data
+from serein.features.prepare import (
+    hide_sensor_features,
+    leads_of,
+    neighbor_base,
+    to_graph_data,
+)
 from serein.features.table import build_table
 from serein.models.conformal import calibrate_quantiles
 from serein.models.ensemble import SmokeCastEnsemble
@@ -225,12 +230,15 @@ def build_inputs(study: Study, day: date, run_dir: Path, with_grid: bool = True)
     gxy = pts.loc[grid, ["lat", "lon"]].to_numpy(float) if grid else np.zeros((0, 2))
     k, mk = study.raw["graph"]["k_neighbors"], study.raw["graph"]["max_km"]
     g = sensor_plus_grid_graph(sxy, gxy, k, mk) if grid else build_knn_graph(sxy[:, 0], sxy[:, 1], k, mk)
+    is_grid = np.r_[np.zeros(len(sensors), bool), np.ones(len(grid), bool)]
     if grid:
+        # A place without a sensor must look as it did in training. Left alone, "0 of 24
+        # hours read" and HRRR plus an average background would pass as known values.
+        X = hide_sensor_features(X, names, is_grid)
         # Grid points have no readings: their base comes from nearby sensors' readings.
         gd = to_graph_data(tab, prep, sensors + grid)
-        is_sensor = np.r_[np.ones(len(sensors), bool), np.zeros(len(grid), bool)]
-        b_nbr = neighbor_base(gd, tab, prep, g, sources=is_sensor)[0]
-        base = np.where(is_sensor[:, None], base, b_nbr).astype(np.float32)
+        b_nbr = neighbor_base(gd, tab, prep, g, sources=~is_grid)[0]
+        base = np.where(is_grid[:, None], b_nbr, base).astype(np.float32)
     xh = None
     k = int(meta.get("history", 1))
     if k > 1:
@@ -246,6 +254,7 @@ def build_inputs(study: Study, day: date, run_dir: Path, with_grid: bool = True)
             idx = past.loc[sel, "point_id"].map(pos)
             ok = idx.notna().to_numpy()
             xh[idx[ok].astype(int).to_numpy(), j] = Xp[np.where(sel)[0][ok]]
+        xh = hide_sensor_features(xh, names, is_grid)
     return ForecastInputs(model, prep, cqr, meta, tab, use, X, names, wind, base, g, leads,
                           sensors + grid, xh)
 

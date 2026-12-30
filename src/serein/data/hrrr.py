@@ -260,8 +260,21 @@ def extract_temperature_cycle(d: date, points: pd.DataFrame, cycle: int = 12,
                          workers=workers, store=store, _temperature_only=True)
 
 
+def _check_cached_units(df: pd.DataFrame, path) -> None:
+    """Apply the extraction ceilings to a cached file, which may be older than them."""
+    if "var" not in df:
+        return
+    for var, ceiling, what in (("smoke", MAX_SMOKE_UGM3, "near-surface smoke (µg/m³)"),
+                               ("colmd", MAX_COLMD_MGM2, "column smoke (mg/m2)")):
+        try:
+            _checked(df.loc[df["var"] == var, "value"].to_numpy(dtype=float), ceiling, what)
+        except ValueError as exc:
+            raise ValueError(f"{exc} (cached file {path})") from exc
+
+
 def load_cycles(days: list[date], cycle: int = 12, store: str = "west_us", *,
                 _temperature_only: bool = False) -> pd.DataFrame:
+    """Cached cycles for ``days``; missing files are skipped, impossible smoke raises."""
     validate_cycle_hour(cycle)
     parts = []
     for d in days:
@@ -274,6 +287,8 @@ def load_cycles(days: list[date], cycle: int = 12, store: str = "west_us", *,
             if (_temperature_only and df.attrs.get("context_cycle_utc")
                     != datetime(d.year, d.month, d.day, cycle).isoformat()):
                 raise ValueError(f"Temperature cache initialization does not match request: {p}")
+            if not _temperature_only:
+                _check_cached_units(df, p)
             df["issue_date"] = d
             parts.append(df)
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()

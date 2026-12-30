@@ -524,3 +524,17 @@ def test_cli_rejects_shared_output_path(tmp_path):
         main([str(source), "--output", str(target), "--daily-output", str(target)])
     assert error.value.code == 2
     assert not target.exists()
+
+
+def test_default_family_is_every_protocol_competitor():
+    # Protocol section 6, metric 6: the test covers every competitor of section 5.
+    from serein.eval.comparison import BASELINES
+    from serein.eval.final_report import COMPETITORS
+
+    assert set(BASELINES) == set(COMPETITORS)
+    table = prediction_table()
+    for name in COMPETITORS:
+        table[f"{name}_L1"] = 5.
+    summary, _ = compare_predictions(table, n_boot=10)
+    assert set(summary.baseline) == set(COMPETITORS)
+    assert (summary.family_size == len(COMPETITORS)).all()

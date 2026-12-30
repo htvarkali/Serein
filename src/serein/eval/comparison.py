@@ -15,8 +15,8 @@ from scipy.stats import norm
 
 from serein.eval.metrics import bootstrap_rmse_diff
 
-BASELINES = ("noaa_best", "aqm_bc", "hrrr_smoke", "persistence", "climatology",
-             "gbm", "smokecast_nograph")
+BASELINES = ("noaa_best", "aqm_bc", "hrrr_smoke", "persistence",
+             "persistence_morning", "climatology", "gbm", "smokecast_nograph")
 
 
 def _calendar_dates(values) -> pd.DatetimeIndex:

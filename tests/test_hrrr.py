@@ -243,3 +243,18 @@ def test_cycle_cache_matches_requested_points_and_settings(tmp_path, monkeypatch
         assert set(result["fhr"]) == {0, 2}
     loaded = hrrr.load_cycles([day])
     pd.testing.assert_frame_equal(loaded.drop(columns="issue_date"), result)
+
+
+@pytest.mark.parametrize("var, bad", [("smoke", 4e8), ("colmd", 5e5)])
+def test_cached_values_with_wrong_units_stop_the_load(tmp_path, monkeypatch, var, bad):
+    # Caches written before the extraction ceilings existed are read without extraction.
+    monkeypatch.setattr(hrrr, "interim_dir", lambda name: tmp_path)
+    good_day, bad_day = date(2023, 8, 1), date(2023, 8, 2)
+    for day, value in ((good_day, 5000.0), (bad_day, bad)):
+        frame = pd.DataFrame({"point_id": ["A", "B", "A"], "fhr": np.int16(0),
+                              "var": pd.Categorical([var, var, "pbl"]),
+                              "value": [value, np.nan, 2e5]})
+        frame.to_parquet(tmp_path / f"{day:%Y%m%d}_12z.parquet", index=False)
+    assert len(hrrr.load_cycles([good_day])) == 3
+    with pytest.raises(ValueError, match="physical ceiling.*20230802_12z.parquet"):
+        hrrr.load_cycles([good_day, bad_day])

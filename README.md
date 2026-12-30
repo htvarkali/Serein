@@ -378,7 +378,7 @@ checked against main on 2026-11-23.
 | B-7 | Node masking in training (hides readings and site history of 15% of sensors) | Done | Aadi-Tiwari | 2026-11-01 |
 | B-7b | Leave-sites-out test (`--holdout-sites 0.2`) | Done | Aadi-Tiwari | 2026-11-01 |
 | B-8 | Add PurpleAir nodes; measure how much low-cost sensors help (needs A-12, A-14). PurpleAir history costs money, so the free USFS AirFire temporary fire monitors were tried instead on 2026-11-25: they failed the acceptance rule both as inputs and as graph nodes, see [EXPERIMENTS.md](docs/EXPERIMENTS.md) (code on branches `b8-fire-monitors` and `gn-fire-monitors`). Free extra sensors do not improve the model | Done | Aadi-Tiwari | 2026-11-25 |
-| B-9a | Map v0: `serein map --date ...` on a 0.25° grid | Done | Aadi-Tiwari | 2026-11-01 |
+| B-9a | Map v0: `serein map --date ...` on a 0.25° grid. Bug fixed 2026-12-30: map points now get the inputs of a place without a sensor as in training; monitors unchanged ([experiment log](docs/EXPERIMENTS.md)) | Done | Aadi-Tiwari | 2026-11-01 |
 | B-9b | Kilometer-grid development forecasts, footprint maps and area-weighted tract summaries; exercised around Sacramento and Portland ([guide](docs/NEIGHBORHOOD_MAPS.md)) | Done | Aadi-Tiwari | 2026-11-06 |
 | B-10a | Graph vs. no-graph + settings sweep (`scripts/sweep_graph.sh`) | Done | Aadi-Tiwari | 2026-11-01 |
 | B-10b | Input ablations: sensors, HRRR, AQM matter most; fires and plumes help a little; wind-on-edges doesn't (table in `docs/METHODS.md`) | Done | Aadi-Tiwari | 2026-11-01 |

@@ -2084,3 +2084,45 @@ Limit: the check compares with the last local commit. It cannot see whether that
 pushed, and it does not record uncommitted code used earlier to build the feature table.
 
 ACCEPTANCE: not a model change (a run check, its test and text only).
+
+## 2026-12-30 B-9a: map points get the inputs of a place without a sensor (no experiment)
+
+Bug: during training 15% of the sensors are hidden: all their sensor inputs become 0 and the
+missing flags become 1. The hidden-monitor test does the same. The map code did not. At a map
+point the count of hours read (`obs_n24`) went in as a known 0, and `hrrr_pm_L0`, `hrrr_pm_L1`
+(HRRR smoke plus the site's clean-air background) were filled with the average background and
+marked as known. `build_inputs` now hides these inputs as training does, also for the past days
+of a history model. Monitors are not touched.
+
+Checked today, on saved models only (nothing was trained). The 85 hidden monitors were treated
+as map points on the odd weeks of 2023, with the map's own graph, once with the old inputs and
+once with the fixed ones. RMSE by lead, and fixed minus old with the day-block interval:
+
+| Run | Old inputs | Fixed inputs | Lead 0 | Lead 1 | Lead 2 | Lead 3 |
+|---|---|---|---|---|---|---|
+| `holdout_base_20261213` | 7.61 / 8.70 / 10.21 / 11.87 | 7.15 / 8.54 / 10.09 / 11.47 | -0.46 (-0.88, -0.01) | -0.17 (-0.44, 0.12) | -0.12 (-0.36, 0.19) | -0.40 (-1.53, 0.36) |
+| `holdout_base_20261211` | 7.59 / 8.66 / 10.11 / 11.73 | 7.15 / 8.49 / 10.06 / 11.31 | -0.44 (-0.88, -0.00) | -0.17 (-0.45, 0.13) | -0.05 (-0.30, 0.21) | -0.41 (-1.66, 0.43) |
+| `holdout_ens25` | 7.58 / 8.72 / 10.14 / 12.05 | 7.04 / 8.59 / 10.10 / 11.43 | -0.54 (-1.02, -0.05) | -0.13 (-0.37, 0.10) | -0.04 (-0.17, 0.14) | -0.62 (-2.00, 0.25) |
+
+- Lower at every lead in all three runs, but only lead 0 is clear of 0. The runs share the same
+  days and monitors, so they are not three independent tests.
+- Coverage of the 90% range goes from 0.91-0.93 to 0.88-0.92. Not everything improves: at
+  lead 3 the error on days at or above 35.5 is 1.5 to 3 µg/m³ larger, and the warning CSI goes
+  up at some leads and down at others.
+- Maps of 2023-07-05, 2023-08-18 and 2023-09-20 (run `base_20261225`, 3,105 grid points): the
+  largest change at a monitor is 0. A typical grid point moves by 0.1 to 0.5 µg/m³, and 1% of
+  them by more than 10 to 27 on the smoky day. The share of map points flagged as low confidence
+  falls at every lead (Aug 18: 71 / 64 / 57 / 50% to 58 / 48 / 47 / 38%), so this bug
+  probably added to the high December share in README row W-8 (December was not rerun).
+
+Also checked, no change made: in the Northeast transfer test the monitors do have readings but
+no West history, so `hrrr_pm` uses the average West background there too. On the same 85
+monitors with their readings kept, hiding it changed RMSE by -0.10 to +0.19 with every interval
+across 0, so the transfer code stays as it is.
+
+Limits: the hidden monitors stand closer to other monitors than map points do (median 17 km against
+49 km). Maps made
+before this fix (the sample forecast in `app/sample/`, the August 2023 example and older live
+files on the website) keep the old values.
+
+ACCEPTANCE: not a model change (same trained model, no scored forecast changes).

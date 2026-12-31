@@ -1,5 +1,6 @@
 """Small real training/export/inference checks; no external data or final evaluation."""
 
+import json
 from datetime import date, timedelta
 from types import SimpleNamespace
 
@@ -143,6 +144,13 @@ def test_hidden_monitors_never_reach_early_stopping_or_calibration(tmp_path, mon
         seen.setdefault("tune_obs", []).append(np.array(obs, copy=True))
         return real_tune(p_exceed, obs, *args, **kwargs)
 
+    real_calibrate = backtest.calibrate_quantiles
+
+    def recording_calibrate(*args, **kwargs):
+        seen["q_conf"] = real_calibrate(*args, **kwargs)  # the last call is on calibration rows
+        return seen["q_conf"]
+
+    monkeypatch.setattr(backtest, "calibrate_quantiles", recording_calibrate)
     monkeypatch.setattr(backtest, "Trainer", RecordingTrainer)
     monkeypatch.setattr(backtest.CQR, "fit", recording_fit)
     monkeypatch.setattr(backtest, "tune_warning_threshold", recording_tune)
@@ -165,6 +173,15 @@ def test_hidden_monitors_never_reach_early_stopping_or_calibration(tmp_path, mon
         blank = np.isnan(y) if y.ndim == 1 else np.isnan(y).all(axis=1)
         assert 3 * blank.sum() == len(y)
         assert np.isfinite(y[~blank]).all()
+    # The low-confidence width comes from the visible monitors' calibration rows only.
+    visible = np.isfinite(seen["cqr_y"]).all(axis=1)
+    width = seen["q_conf"][..., -1] - seen["q_conf"][..., 0]
+    saved = json.loads((tmp_path / "outputs" / "backtest" / "synthetic_holdout_holdout"
+                        / "flag_width.json").read_text())["log_width"]
+    for li, lead in enumerate(study.leads):
+        expected = np.quantile(width[visible, li], backtest.FLAG_QUANTILE)
+        assert not np.isclose(np.quantile(width[:, li], backtest.FLAG_QUANTILE), expected)
+        assert np.isclose(saved[str(lead)], expected)
 
 
 def test_hidden_monitors_never_reach_preprocessing(tmp_path, monkeypatch):

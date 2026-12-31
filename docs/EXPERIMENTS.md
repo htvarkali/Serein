@@ -2126,3 +2126,36 @@ before this fix (the sample forecast in `app/sample/`, the August 2023 example a
 files on the website) keep the old values.
 
 ACCEPTANCE: not a model change (same trained model, no scored forecast changes).
+
+## 2026-12-31 D-4: the low-confidence width leaves hidden monitors out (no experiment)
+
+Bug: protocol section 6b sets the low-confidence flag on the same calibration rows as the
+reported chance of unhealthy air, hidden monitors excluded. In a run with `--holdout-sites`
+the code took the width in `flag_width.json` over all monitors, hidden ones too. It now uses the
+visible monitors only. This touches step 2 of the final evaluation, and only that one file.
+
+Checked today:
+
+- The extended test on made-up data fails on the old code and passes on the new code.
+- The hidden-monitor development run repeated with the fix (`holdout_flagfix`, no graph
+  ablation) against `holdout_base_20261213`: `smokecast.pt`, `artifacts.pkl`, `warn_cutoffs.json`,
+  `prob_recal.json`, `warn_dial.csv` and `vs_epa_forecast.csv` are identical byte for byte, and all
+  forecasts and intervals in both runs differ by 0.
+
+| Lead | Width, old -> new (log scale) | Hidden monitors flagged, old -> new | Visible monitors flagged, old -> new |
+|---|---|---|---|
+| 0 | 1.200 -> 1.176 | 15.7% -> 17.8% | 11.1% -> 12.2% |
+| 1 | 1.521 -> 1.545 | 8.8% -> 7.9% | 14.3% -> 13.2% |
+| 2 | 1.783 -> 1.804 | 10.3% -> 9.5% | 13.0% -> 12.2% |
+| 3 | 2.259 -> 2.257 | 11.0% -> 11.0% | 10.8% -> 10.8% |
+
+The change is small. No report uses the flag of a hidden-monitor run today; the file is part of
+the archive hashes of the final run.
+
+Read again, no other bug found: training, the network, the HRRR and AQM readers, `explain`,
+`run_settings` and the equity table. The dates in the live code hold across the new year.
+
+Limits: the width uses every visible calibration row, also the ones without a reading, while the
+chance of unhealthy air needs a reading. That is the same in the main run and was left alone.
+
+ACCEPTANCE: not a model change (one settings file of the hidden-monitor run, its test and text).

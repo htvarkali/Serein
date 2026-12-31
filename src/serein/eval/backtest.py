@@ -446,7 +446,8 @@ def run_backtest(study: Study, args) -> dict:
         pt = prob_exceed(preds_q["smokecast"][:, li], QUANTILES)
         prob_test[:, li] = pt
         iso = fit_probability_recalibration(pc, obs_conf[:, li])
-        width = q_conf_cal[:, li, -1] - q_conf_cal[:, li, 0]
+        # Hidden monitors are not calibration rows here either (protocol 6b).
+        width = (q_conf_cal[:, li, -1] - q_conf_cal[:, li, 0])[~hidden_conf]
         flag_width[str(lead)] = float(np.nanquantile(width, FLAG_QUANTILE))
         if iso is not None:
             recal[str(lead)] = {"x": iso.X_thresholds_.tolist(), "y": iso.y_thresholds_.tolist()}

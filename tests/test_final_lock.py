@@ -46,9 +46,9 @@ def final_run(tmp_path, monkeypatch):
     study = Study({"name": "synthetic", "graph": {"k_neighbors": 2, "max_km": 300},
                    "split": {"test": [2004]}})
 
-    def run(force=False):
+    def run(force=False, final=True, tag=""):
         return backtest.run_backtest(study, SimpleNamespace(
-            final=True, force=force, tag="", train="train", calibrate="calibrate", test="test",
+            final=final, force=force, tag=tag, train="train", calibrate="calibrate", test="test",
             seed=0, seeds=1, epochs=1, hidden=8, layers=1, dropout=0.0, no_gbm=True,
             no_ablation=True))
 
@@ -104,3 +104,16 @@ def test_a_forced_rerun_keeps_the_earlier_results(final_run, monkeypatch):
         run()
     assert (out.with_name("synthetic_final_run2") / "metrics.csv").exists()
     assert {p.name: p.read_bytes() for p in kept.iterdir()} == first
+
+
+@pytest.mark.parametrize("force", [False, True])
+def test_a_development_run_cannot_write_over_a_final_result(final_run, force):
+    """Forgetting ``--final`` while naming the final folder must not replace its scores."""
+    run, out = final_run
+    run()
+    first = {p.name: p.read_bytes() for p in out.iterdir()}
+    with pytest.raises(SystemExit, match="final test"):
+        run(final=False, tag="final", force=force)
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == first
+    run(final=False, tag="dev")   # any other folder is free
+    assert not (out.with_name("synthetic_dev") / LOCK).exists()

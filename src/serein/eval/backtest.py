@@ -216,6 +216,12 @@ def run_backtest(study: Study, args) -> dict:
     final = bool(getattr(args, "final", False))
     tag = args.tag or ("final" if final else "dev")
     out_dir = REPO_ROOT / "outputs" / "backtest" / f"{study.name}_{tag}"
+    lock = out_dir / "FINAL_RUN_LOCK.json"
+    if not final and lock.exists():
+        # Protocol section 7: final files are kept unchanged. A development run here would
+        # replace them and, next to the lock, pass for the final result.
+        raise SystemExit(f"{out_dir} holds a final test result. Give a development run "
+                         "another --tag.")
     out_dir.mkdir(parents=True, exist_ok=True)
     log_lines = []
 
@@ -234,7 +240,6 @@ def run_backtest(study: Study, args) -> dict:
     conf = cal[par == 1].reset_index(drop=True)
     if final:
         test = _load(study, args.test)
-        lock = out_dir / "FINAL_RUN_LOCK.json"
         if lock.exists() and not getattr(args, "force", False):
             raise SystemExit(f"Final test already run ({lock}). Re-running needs --force and "
                              "a note in docs/BACKTEST_PROTOCOL.md explaining why.")

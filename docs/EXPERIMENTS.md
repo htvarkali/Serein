@@ -2159,3 +2159,28 @@ Limits: the width uses every visible calibration row, also the ones without a re
 chance of unhealthy air needs a reading. That is the same in the main run and was left alone.
 
 ACCEPTANCE: not a model change (one settings file of the hidden-monitor run, its test and text).
+
+## 2027-01-01 D-4: a development run cannot write over a final result (no experiment)
+
+Bug: the lock in a final run folder was read only by runs with `--final`. A development run
+with the same `--tag` (`final`, `final_holdout` or `final_no_aqm`) wrote over the test scores,
+predictions and model there without a word. The lock file stayed, so the final summary would
+have labeled the 2023 numbers as the final test. Such a run now stops before it reads any
+table and asks for another `--tag`. `--force` does not change that.
+
+Checked today:
+
+- A new test on made-up tables, with and without `--force`: it fails on the old code and
+  passes on the new code. Every file of the final folder stays the same byte for byte, and
+  a development run under another tag still works.
+- No real run was repeated: the change is one check before the tables are read, and the
+  training and scoring code is untouched.
+
+Read again, no other bug found: the feature table, the daily means, the AirNow, AQM and HMS
+readers, the baselines, the conformal step and the Smoke World export.
+
+Limits: the lock belongs to one folder, so a final run under a tag that section 6 does not
+list is still not stopped. `serein.eval.run_settings --force` can still write over the three
+settings files of a final run; without `--force` it refuses.
+
+ACCEPTANCE: not a model change (a run check, its test and text only).
